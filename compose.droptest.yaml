@@ -1,0 +1,54 @@
+# Used by tools/drop_test.py on its own project name, never together with the demo.
+services:
+  mosquitto:
+    ports: !reset []
+  api:
+    profiles: [never]
+  timescaledb:
+    ports: ["127.0.0.1:${CW_DROPTEST_DB_PORT:-15499}:5432"]
+
+  ingest:
+    user: root
+    environment:
+      CW_TEST_HOOK_DIR: /hooks
+    volumes: ["${CW_DROPTEST_DIR:-./.droptest}/hooks:/hooks"]
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    ports: ["127.0.0.1:${CW_DROPTEST_PROXY_PORT:-18474}:8474"]
+    depends_on: {mosquitto: {condition: service_healthy}}
+
+  # The simulator owns the network namespace. The agent joins it, so both see the same bus and
+  # the agent can be killed without disturbing the simulator.
+  bus:
+    image: cellwatch-app:1.0.0
+    user: root
+    cap_add: [NET_ADMIN]
+    init: true
+    command: [sh, -c, "sh /app/deploy/edge-bus.sh > /data/channel && exec sleep infinity"]
+    volumes: ["${CW_DROPTEST_DIR:-./.droptest}/data:/data"]
+
+  sim:
+    image: cellwatch-app:1.0.0
+    user: root
+    network_mode: service:bus
+    init: true
+    command: [sh, -c, "exec bms-sim --interface $$(cat /data/channel) --scenario drift --seed 1 --log-file /data/sent.jsonl"]
+    volumes: ["${CW_DROPTEST_DIR:-./.droptest}/data:/data"]
+
+  agent:
+    image: cellwatch-app:1.0.0
+    user: root
+    network_mode: service:bus
+    command: [sh, -c, "CELLWATCH_AGENT_CAN_CHANNEL=$$(cat /data/channel) exec cellwatch-agent run"]
+    environment:
+      CELLWATCH_AGENT_MQTT_HOST: toxiproxy
+      CELLWATCH_AGENT_MQTT_CA_FILE: /certs/ca.crt
+      CELLWATCH_AGENT_MQTT_DEVICE_ID: ${CW_DROPTEST_DEVICE:-none}
+      CELLWATCH_AGENT_MQTT_PASSWORD: ${CW_DROPTEST_PASSWORD:-none}
+      # In the container's own file system: SQLite's WAL needs real shared memory, which macOS
+      # bind mounts do not provide. It survives kill and start of the container.
+      CELLWATCH_AGENT_BUFFER_PATH: /outbox/outbox.db
+    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro", "outbox:/outbox"]
+
+volumes: {outbox: }
