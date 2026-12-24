@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% set section = "sites" %}
+{% from "_macros.html" import status %}
+{% block title %}Sites · CellWatch{% endblock %}
+{% block main %}
+<h1>Sites</h1>
+<div id="site-list" hx-get="/sites" hx-trigger="every 15s" hx-select="#site-list" hx-swap="outerHTML">
+{% if sites %}
+<table class="stack">
+  <thead><tr><th>Status</th><th>Site</th><th>City</th><th class="num">Charge</th><th class="num">Cell difference</th><th class="num">Open alerts</th><th>Last contact</th></tr></thead>
+  <tbody>
+  {% for site in sites %}
+  <tr>
+    <td>{{ status(site.status) }}</td>
+    <td data-label="Site"><a href="/sites/{{ site.id }}">{{ site.name }}</a></td>
+    <td data-label="City">{{ site.city }}</td>
+    <td data-label="Charge" class="num">{% if site.soc is not none %}{{ site.soc }} %{% else %}–{% endif %}</td>
+    <td data-label="Cell difference" class="num">{% if site.delta_mv is not none %}{{ site.delta_mv }} mV{% else %}–{% endif %}</td>
+    <td data-label="Open alerts" class="num">{{ site.unresolved }}</td>
+    <td data-label="Last contact"><span title="{{ site.last_seen_at|utc }}">{{ site.last_seen_at|ago }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">Your company has no sites yet.{% if is_manager %} Add the first one in <a href="/settings">Settings</a>.{% endif %}</p>
+{% endif %}
+</div>
+{% endblock %}

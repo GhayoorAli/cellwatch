@@ -1,0 +1,34 @@
+{% macro status(kind) -%}
+{% set names = {"critical": "Critical", "warning": "Warning", "silent": "Silent", "delayed": "Data delayed", "waiting": "No data yet", "ok": "OK", "open": "Open", "acknowledged": "Acknowledged", "resolved": "Resolved"} %}
+{% set marks = {"critical": "▲", "warning": "◆", "silent": "○", "delayed": "◔", "waiting": "○", "ok": "●", "open": "●", "acknowledged": "◐", "resolved": "✓"} %}
+<span class="status {{ kind }}"><span aria-hidden="true">{{ marks[kind] }}</span> {{ names[kind] }}</span>
+{%- endmacro %}
+
+{% macro alert_table(rows, show_site) %}
+<table class="stack">
+  <thead><tr><th>Severity</th><th>Alert</th>{% if show_site %}<th>Site</th>{% endif %}<th>Cell</th><th class="num">Peak</th><th>Opened</th><th>State</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <td>{{ status(row.alert.severity) }}</td>
+    <td data-label="Alert"><a href="/alerts/{{ row.alert.id }}">{{ RULES[row.alert.rule].title }}</a></td>
+    {% if show_site %}<td data-label="Site">{{ row.site_name }}</td>{% endif %}
+    <td data-label="Cell">{{ row.alert.cell or "–" }}</td>
+    <td data-label="Peak" class="num">{% if row.alert.peak_mv is not none %}{{ row.alert.peak_mv }} mV{% else %}–{% endif %}</td>
+    <td data-label="Opened"><span title="{{ row.alert.opened_at|utc }}">{{ row.alert.opened_at|ago }}</span></td>
+    <td data-label="State">{{ status(row.alert.state) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro charts(site_id, from_="", to="", marker="") %}
+<div class="charts" data-site="{{ site_id }}" data-from="{{ from_ }}" data-to="{{ to }}" data-marker="{{ marker }}">
+  <p class="chart-note" role="status">Loading chart…</p>
+  <figure><figcaption>Cell difference (mV)
+    <span class="key"><i class="k1"></i>highest <i class="k2"></i>average <i class="k3"></i>rest limit</span></figcaption><div data-chart="delta"></div></figure>
+  <figure><figcaption>Current (A), positive means charging</figcaption><div data-chart="current"></div></figure>
+  <figure><figcaption>State of charge (%)</figcaption><div data-chart="soc"></div></figure>
+</div>
+{% endmacro %}

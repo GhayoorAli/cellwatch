@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% set section = "settings" %}
+{% block title %}Settings · CellWatch{% endblock %}
+{% block main %}
+{% set token %}<input type="hidden" name="csrf_token" value="{{ csrf }}">{% endset %}
+<h1>Settings</h1>
+<section><h2>Users</h2>
+  <table class="stack"><thead><tr><th>Email</th><th>Role</th><th>Access</th><th></th></tr></thead><tbody>
+  {% for item in users %}<tr><td>{{ item.email }}</td><td data-label="Role">{{ item.role }}</td><td data-label="Access">{{ "active" if item.active else "deactivated" }}</td>
+    <td>{% if item.id != user.id %}<form method="post" action="/settings/users/{{ item.id }}/active">{{ token }}<input type="hidden" name="active" value="{{ 'false' if item.active else 'true' }}"><button class="link">{{ "Deactivate" if item.active else "Activate" }}</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <form method="post" action="/settings/users" class="row">{{ token }}
+    <label>Email <input type="email" name="email" required autocomplete="off"></label>
+    <label>First password <input type="password" name="password" minlength="{{ min_password }}" required autocomplete="new-password"></label>
+    <label>Role <select name="role"><option>technician</option><option>manager</option></select></label>
+    <button>Add user</button></form>
+</section>
+<section><h2>Sites</h2>
+  <p class="hint">Enter a city only. A home address is personal data and is not needed here.</p>
+  <table class="stack"><thead><tr><th>Site</th><th>City</th><th>ID</th></tr></thead><tbody>
+  {% for item in sites %}<tr><td><a href="/sites/{{ item.id }}">{{ item.name }}</a></td><td data-label="City">{{ item.city }}</td><td data-label="ID">{{ item.id }}</td></tr>{% endfor %}
+  </tbody></table>
+  <form method="post" action="/settings/sites" class="row">{{ token }}
+    <label>Name <input name="name" maxlength="120" required></label><label>City <input name="city" maxlength="120" required></label>
+    <button>Add site</button></form>
+</section>
+<section><h2>Webhook for new alerts</h2>
+  <form method="post" action="/settings/webhook" class="row">{{ token }}
+    <label class="wide">HTTPS address, empty to switch off <input type="url" name="url" value="{{ tenant.webhook_url or '' }}" placeholder="https://"></label>
+    <button>Save webhook</button></form>
+</section>
+{% endblock %}

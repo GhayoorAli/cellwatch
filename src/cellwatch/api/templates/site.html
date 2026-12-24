@@ -1,0 +1,70 @@
+{% extends "base.html" %}{% set section = "sites" %}
+{% from "_macros.html" import status, alert_table, charts %}
+{% block title %}{{ site.name }} · CellWatch{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/sites">Sites</a></p>
+<h1>{{ site.name }} <small>{{ site.city }}</small></h1>
+<div id="live" hx-get="/sites/{{ site.id }}" hx-trigger="every 10s" hx-select="#live" hx-swap="outerHTML">
+  {% if site.delayed %}<p class="notice" role="status"><strong>Data delayed.</strong> The newest sample is from {{ site.ts|utc }} ({{ site.ts|ago }}).</p>{% endif %}
+  {% if site.clock_suspect %}<p class="notice" role="status"><strong>Device clock is ahead.</strong> New samples are stored, but not used for alerts.</p>{% endif %}
+  {% if site.dropped_frames %}<p class="notice" role="status"><strong>Gap in the data.</strong> The device buffer was full and {{ site.dropped_frames }} frames were deleted before upload.</p>{% endif %}
+  <dl class="facts">
+    <div><dt>Status</dt><dd>{{ status(site.status) }}</dd></div>
+    <div><dt>Cell difference</dt><dd>{% if site.delta_mv is not none %}{{ site.delta_mv }} mV{% else %}–{% endif %}</dd></div>
+    <div><dt>Charge</dt><dd>{% if site.soc is not none %}{{ site.soc }} %{% else %}–{% endif %}</dd></div>
+    <div><dt>Current</dt><dd>{% if site.current_a is not none %}{{ "%.1f"|format(site.current_a) }} A{% else %}–{% endif %}</dd></div>
+    <div><dt>Last contact</dt><dd title="{{ site.last_seen_at|utc }}">{{ site.last_seen_at|ago }}</dd></div>
+    <div><dt>Agent</dt><dd>{{ site.health.get("state", "not seen") }}{% if site.health.get("can") not in (none, "up") %}, CAN {{ site.health["can"]|replace("can_", "") }}{% endif %}</dd></div>
+  </dl>
+  {% set bars = cell_bars(site) %}
+  <section>
+    <h2>Cells{% if site.ts and not site.complete %} <small>incomplete sample</small>{% endif %}</h2>
+    {% if bars %}
+    <svg class="cells" viewBox="0 0 640 172" role="img" aria-label="Voltage of 16 cells. Highest cell {{ site.max_cell }}, lowest cell {{ site.min_cell }}, difference {{ site.delta_mv }} mV.">
+      {% for bar in bars %}
+      <g transform="translate({{ loop.index0 * 40 }} 18)" class="{{ bar.kind }}">
+        <title>Cell {{ bar.cell }}: {% if bar.mv is none %}not available{% else %}{{ bar.mv }} mV{% endif %}</title>
+        {% if bar.mv is none %}<text x="20" y="116">n/a</text>
+        {% else %}<path d="M8 120V{{ bar.y + 4 }}q0-4 4-4h16q4 0 4 4V120z"/>{% endif %}
+        {% if bar.kind %}<text x="20" y="{{ bar.y - 5 }}">{{ bar.mv }}</text>{% endif %}
+        <text x="20" y="135" class="cell-no">{{ bar.cell }}</text>
+        {% if bar.kind %}<text x="20" y="149" class="mark">{{ "lowest" if bar.kind == "low" else "highest" }}</text>{% endif %}
+      </g>
+      {% endfor %}
+    </svg>
+    <p class="hint">Values in mV. The scale starts just below the lowest cell, so small differences are visible.</p>
+    <details><summary>Cell values as a table</summary>
+      <table><tbody>{% for row in bars|batch(4) %}<tr>{% for bar in row %}<th scope="row">Cell {{ bar.cell }}</th><td class="num">{{ bar.mv if bar.mv is not none else "n/a" }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    </details>
+    {% else %}<p class="empty">No measurements yet.{% if not site.device %} An operator has to register a device for this site.{% endif %}</p>{% endif %}
+  </section>
+  <section>
+    <h2>Alerts</h2>
+    {% if alerts %}{{ alert_table(alerts, false) }}{% else %}<p class="empty">No alerts for this site.</p>{% endif %}
+  </section>
+</div>
+<section>
+  <h2>History</h2>
+  <div class="ranges" role="group" aria-label="Time range">
+    {% for hours, label in ((1, "1 hour"), (24, "24 hours"), (168, "7 days"), (720, "30 days")) %}
+    <button type="button" data-hours="{{ hours }}" aria-pressed="{{ 'true' if hours == 24 else 'false' }}">{{ label }}</button>{% endfor %}
+  </div>
+  {{ charts(site.id) }}
+</section>
+{% if is_manager %}
+<section>
+  <h2>Alert limits</h2>
+  <p class="hint">Project defaults for a demonstration, not battery manufacturer limits.</p>
+  <form hx-put="/sites/{{ site.id }}/thresholds" hx-target="#saved" class="limits">
+    {% for code in ("A1", "A2", "A3", "A4", "A5", "A6") %}
+    <fieldset><legend>{{ RULES[code].title }}</legend>
+      {% for key, value in thresholds.for_rule(code).model_dump().items() %}
+      <label>{{ PARAM_LABELS[key] }} <input name="{{ code }}.{{ key }}" value="{{ value }}" type="number" step="{{ 'any' if value is float else 1 }}" required></label>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+    <div class="actions"><button class="primary">Save limits</button> <span id="saved" role="status"></span></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

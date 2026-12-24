@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Log in · CellWatch{% endblock %}
+{% block main %}
+<form method="post" action="/login" class="login">
+  <h1>CellWatch</h1>
+  <p>Battery monitoring for installers</p>
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <label>Email <input type="email" name="email" autocomplete="username" required autofocus></label>
+  <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+  <button class="primary">Log in</button>
+</form>
+{% endblock %}

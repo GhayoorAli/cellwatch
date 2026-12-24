@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% set section = "alerts" %}
+{% from "_macros.html" import alert_table %}
+{% block title %}Alerts · CellWatch{% endblock %}
+{% block main %}
+<h1>Alerts</h1>
+<p class="ranges"><a href="/alerts"{% if not show_all %} aria-current="true"{% endif %}>Unresolved</a><a href="/alerts?show=all"{% if show_all %} aria-current="true"{% endif %}>All</a></p>
+{% if alerts %}{{ alert_table(alerts, true) }}{% else %}<p class="empty">{{ "No alerts yet." if show_all else "No unresolved alerts." }}</p>{% endif %}
+{% endblock %}
