@@ -49,6 +49,9 @@ services:
       # In the container's own file system: SQLite's WAL needs real shared memory, which macOS
       # bind mounts do not provide. It survives kill and start of the container.
       CELLWATCH_AGENT_BUFFER_PATH: /outbox/outbox.db
-    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro", "outbox:/outbox"]
+    volumes:
+      - ./deploy/certs/ca.crt:/certs/ca.crt:ro
+      - outbox:/outbox
+      - ${CW_DROPTEST_DIR:-./.droptest}/data:/data:ro
 
 volumes: {outbox: }
