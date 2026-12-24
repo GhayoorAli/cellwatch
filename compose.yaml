@@ -81,8 +81,9 @@ services:
     depends_on: {migrate: {condition: service_completed_successfully}}
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz')"]
-      interval: 3s
-      retries: 30
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
 
   # The demo profile: five simulated homes, each with a BMS simulator and the real agent.
   site1: &edge
