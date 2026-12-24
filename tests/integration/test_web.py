@@ -3,13 +3,14 @@
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from cellwatch.api.queries import MAX_POINTS, bucket_seconds
 from cellwatch.ingest import store
 from cellwatch.ingest.webhook import WebhookError, parse_url, resolve_public
-from conftest import Factory
+from conftest import Factory, wait_until
 from helpers import START, Conn, simulated, store_all, to_batches
 
 Login = Callable[[str, str], TestClient]
@@ -65,6 +66,22 @@ def test_data_delayed_banner(factory: Factory, ingest_conn: Conn, login: Login) 
     assert "Data delayed" in client.get(f"/sites/{company.site_id}").text
 
 
+def refresh_minutes(conn: Conn) -> None:
+    """What the policy does every minute. Only one refresh can run, so wait for the policy's."""
+
+    def refreshed() -> bool:
+        try:
+            conn.execute(
+                "CALL refresh_continuous_aggregate('pack_minutes', %s, %s)",
+                (START, START + timedelta(hours=1)),
+            )
+        except psycopg.errors.LockNotAvailable:
+            return False
+        return True
+
+    wait_until(refreshed, 30, "pack_minutes was not refreshed")
+
+
 def test_chart_data(factory: Factory, ingest_conn: Conn, login: Login) -> None:
     company = factory.company(users=True)
     store_all(ingest_conn, company.device, to_batches(simulated("healthy", 300)))
@@ -80,7 +97,9 @@ def test_chart_data(factory: Factory, ingest_conn: Conn, login: Login) -> None:
     fine = get(START, START + timedelta(minutes=5))
     assert len(fine["t"]) == 300
     assert fine["soc"][0] == 30
-    # A wide range is served by the continuous aggregate, including rows not yet materialised.
+    # A wide range is served by the continuous aggregate. Rows older than its last refresh are
+    # not visible there until the next one, so the test does not rely on when the policy runs.
+    refresh_minutes(factory.conn)
     coarse = get(START - timedelta(days=10), START + timedelta(days=10))
     assert 0 < len(coarse["t"]) <= 2
     assert max(coarse["delta_max"]) == max(fine["delta_max"])
@@ -89,6 +108,20 @@ def test_chart_data(factory: Factory, ingest_conn: Conn, login: Login) -> None:
     too_long, no_time_zone = "from=2020-01-01T00:00:00Z", "from=2026-12-01T00:00:00"
     for query in (reversed_range, too_long, no_time_zone, "from=nonsense"):
         assert client.get(f"{url}?{query}").status_code == 422
+
+
+def test_wide_chart_includes_live_data(factory: Factory, ingest_conn: Conn, login: Login) -> None:
+    """The policy leaves out the last two minutes. The view adds them from the samples."""
+    refresh_minutes(factory.conn)
+    company = factory.company(users=True)
+    start = datetime.now(UTC).replace(microsecond=0) - timedelta(seconds=60)
+    store_all(ingest_conn, company.device, to_batches(simulated("healthy", 60, start)))
+    client = login(company.technician, company.password)
+    end = start + timedelta(days=1)
+    params = {"from": (end - timedelta(days=20)).isoformat(), "to": end.isoformat()}
+    chart = client.get(f"/api/sites/{company.site_id}/cells", params=params).json()
+    assert chart["bucket_s"] >= 60
+    assert 0 < len(chart["t"]) <= 2
 
 
 @pytest.mark.parametrize("seconds", [1, 1999, 2000, 2001, 86_400, 7 * 86_400, 366 * 86_400])

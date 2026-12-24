@@ -22,4 +22,4 @@ Points where the specification left something open, or where reality differed fr
 | 16 | Settings routes | Section 8 has no routes for users, sites and webhook, but F5 asks for them. They are `POST /settings/...`, managers only, with isolation tests like all others. |
 | 17 | Webhook | Best effort, sent once after the commit. The server connects to the address it checked, so a changing DNS answer cannot redirect it to an internal host. |
 | 18 | Sessions | Signed cookie, no session table. The user is loaded on every request, so deactivation works at once. |
-| 19 | Late data and the aggregate | The refresh policy covers 30 days, so data that arrives late still reaches `pack_minutes`. |
+| 19 | Late data and the aggregate | The refresh policy covers 30 days, so data that arrives late still reaches `pack_minutes`. It appears there at the next refresh, which runs every minute. Until then, charts wider than about 33 hours do not show it. Shorter charts and alerts read the samples and are not affected. |

@@ -163,6 +163,7 @@ GROUP BY 1 ORDER BY 1
 """
 
 # The average of averages is weighted equally per minute. That is exact enough for a chart.
+# Data that arrives late is missing here until the next refresh, about a minute (decision 19).
 MINUTES_CHART_SQL = """
 SELECT extract(epoch FROM time_bucket(make_interval(secs => :bucket), v.minute))::bigint AS epoch,
        max(v.delta_max) AS delta_max, avg(v.delta_avg) AS delta_avg,
