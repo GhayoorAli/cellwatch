@@ -1,0 +1,10 @@
+# The ingest service reads all devices and answers them.
+user ingest
+topic read cw/v1/+/up
+topic read cw/v1/+/status
+topic write cw/v1/+/ack
+
+# A device may use only its own topics. %u is the login name, which is the device ID.
+pattern write cw/v1/%u/up
+pattern write cw/v1/%u/status
+pattern read  cw/v1/%u/ack

@@ -1,0 +1,15 @@
+# /etc/cellwatch/agent.toml
+# Every value can be overridden: CELLWATCH_AGENT_MQTT_HOST replaces host in [mqtt].
+[can]
+channel = "can0"
+
+[mqtt]
+host = "cellwatch.example"
+port = 8883
+device_id = "dev-000000000000"
+password_file = "/etc/cellwatch/mqtt.password"
+ca_file = "/etc/cellwatch/ca.crt"
+
+[buffer]
+path = "/var/lib/cellwatch/outbox.db"
+max_mb = 500

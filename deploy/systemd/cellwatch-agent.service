@@ -1,0 +1,31 @@
+[Unit]
+Description=CellWatch edge agent (monitoring only, not a safety function)
+Documentation=file:/opt/cellwatch/README.md
+Wants=network-online.target
+After=network-online.target time-sync.target
+StartLimitIntervalSec=0
+
+[Service]
+User=cellwatch
+Group=cellwatch
+ExecStart=/opt/cellwatch/.venv/bin/cellwatch-agent --config /etc/cellwatch/agent.toml run
+Restart=always
+RestartSec=2
+StateDirectory=cellwatch
+StateDirectoryMode=0750
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_CAN AF_NETLINK
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

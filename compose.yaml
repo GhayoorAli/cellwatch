@@ -1,0 +1,117 @@
+name: cellwatch
+
+x-app: &app
+  build: .
+  image: cellwatch-app:1.0.0
+  restart: unless-stopped
+
+services:
+  timescaledb:
+    image: timescale/timescaledb:2.32.1-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cellwatch
+      POSTGRES_PASSWORD: ${CW_DB_ADMIN_PASSWORD:?run make env}
+      TS_TUNE_MEMORY: 1GB
+      TS_TUNE_NUM_CPUS: "2"
+      TIMESCALEDB_TELEMETRY: "off"
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres -d cellwatch
+      interval: 2s
+      retries: 60
+
+  mosquitto:
+    image: eclipse-mosquitto:2.1.2-alpine
+    restart: unless-stopped
+    entrypoint: [sh, /entrypoint.sh]
+    ports: ["${CW_MQTT_PORT:-8883}:8883"]
+    volumes:
+      - ./deploy/mosquitto/entrypoint.sh:/entrypoint.sh:ro
+      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./deploy/mosquitto/acl:/mosquitto/config/acl:ro
+      - ./deploy/certs:/certs:ro
+      - mqtt_auth:/mosquitto/auth
+      - mqtt_data:/mosquitto/data
+    healthcheck:
+      test: nc -z 127.0.0.1 8883
+      interval: 2s
+      retries: 60
+
+  # Operator actions: docker compose run --rm admin register-device --site ID
+  admin: &admin
+    <<: *app
+    profiles: [tools]
+    restart: "no"
+    user: root  # writes the broker's password file, which belongs to the mosquitto user
+    entrypoint: [cellwatch, admin]
+    environment:
+      CW_ADMIN_DATABASE_URL: postgresql://postgres:${CW_DB_ADMIN_PASSWORD}@timescaledb/cellwatch
+      CW_API_DB_PASSWORD: ${CW_API_DB_PASSWORD}
+      CW_INGEST_DB_PASSWORD: ${CW_INGEST_DB_PASSWORD}
+      CW_MQTT_PASSWORD: ${CW_MQTT_PASSWORD}
+      CW_MQTT_PASSWORD_FILE: /auth/passwd
+    volumes: [mqtt_auth:/auth, demo:/demo]
+    depends_on: {timescaledb: {condition: service_healthy}, mosquitto: {condition: service_healthy}}
+
+  migrate:
+    <<: *admin
+    profiles: []
+    command: [migrate]
+
+  ingest:
+    <<: *app
+    command: [cellwatch-ingest]
+    environment: &ingest-env
+      CW_INGEST_DATABASE_URL: postgresql://cw_ingest:${CW_INGEST_DB_PASSWORD}@timescaledb/cellwatch
+      CW_MQTT_HOST: mosquitto
+      CW_MQTT_PASSWORD: ${CW_MQTT_PASSWORD}
+      CW_MQTT_CA_FILE: /certs/ca.crt
+    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro"]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+
+  api:
+    <<: *app
+    command: [uvicorn, --factory, "cellwatch.api.app:create_app", --host, 0.0.0.0, --port, "8000"]
+    environment:
+      CW_API_DATABASE_URL: postgresql://cw_api:${CW_API_DB_PASSWORD}@timescaledb/cellwatch
+      CW_SESSION_SECRET: ${CW_SESSION_SECRET}
+      CW_COOKIE_SECURE: ${CW_COOKIE_SECURE:-true}
+    ports: ["127.0.0.1:${CW_WEB_PORT:-8480}:8000"]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 3s
+      retries: 30
+
+  # The demo profile: five simulated homes, each with a BMS simulator and the real agent.
+  site1: &edge
+    <<: *app
+    profiles: [demo]
+    user: root  # creates a private vcan0 inside this container if the kernel supports it
+    cap_add: [NET_ADMIN]
+    command: [sh, /app/deploy/edge-demo.sh]
+    environment: &edge-env
+      SITE: site1
+      CW_BUS_NUMBER: "11"
+      CELLWATCH_AGENT_MQTT_HOST: mosquitto
+      CELLWATCH_AGENT_MQTT_CA_FILE: /certs/ca.crt
+      CELLWATCH_AGENT_BUFFER_PATH: /tmp/outbox.db
+    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro", "demo:/demo:ro"]
+    depends_on: {ingest: {condition: service_started}}
+  site2: {<<: *edge, environment: {<<: *edge-env, SITE: site2, CW_BUS_NUMBER: "12"}}
+  site3: {<<: *edge, environment: {<<: *edge-env, SITE: site3, CW_BUS_NUMBER: "13"}}
+  site4: {<<: *edge, environment: {<<: *edge-env, SITE: site4, CW_BUS_NUMBER: "14"}}
+  site5: {<<: *edge, environment: {<<: *edge-env, SITE: site5, CW_BUS_NUMBER: "15"}}
+
+  # Writes 26 hours of simulated history for one site through the ingest path.
+  history:
+    <<: *app
+    profiles: [tools]
+    restart: "no"
+    user: root
+    environment: *ingest-env
+    volumes: [demo:/demo]
+    entrypoint: [python, -m, cellwatch.sim.demo]
+
+volumes: {db: , mqtt_auth: , mqtt_data: , demo: }

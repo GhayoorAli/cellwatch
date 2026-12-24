@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!README.md
+!dbc
+!src
+!deploy
+deploy/certs
+**/__pycache__
