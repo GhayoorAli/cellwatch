@@ -57,6 +57,8 @@ thead th, tbody th { font-weight: 500; color: var(--muted); font-size: 14px; }
 .key i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--series-1); vertical-align: middle; margin: 0 2px 0 10px; }
 .key .k2 { border-color: var(--series-2); }
 .key .k3 { border-top: 2px dashed var(--muted); }
+.u-legend th, .u-legend td { border: 0; padding: 0 4px; color: var(--muted); font-weight: 400; }
+.u-legend .u-value { color: var(--ink); }
 .u-legend { font-size: 13px; text-align: left; font-variant-numeric: tabular-nums; }
 .ranges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 button, .ranges a { font: inherit; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; }

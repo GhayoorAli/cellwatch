@@ -15,7 +15,7 @@
   <section><h2>What it means</h2><p>{{ rule.explanation }}</p></section>
   <section><h2>Check first</h2><p>{{ rule.first_check }}</p></section>
 </div>
-<section><h2>Around the event</h2>{{ charts(site.id, chart_from, chart_to, opened_epoch) }}</section>
+<section><h2>Around the event</h2>{{ charts(site.id, chart_from, chart_to, opened_epoch, alert.params.limit_mv if alert.rule in ("A1", "A2") else "") }}</section>
 {% if alert.state != "resolved" %}
 <section><h2>Your response</h2>
   <form method="post" class="respond">

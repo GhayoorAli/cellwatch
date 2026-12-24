@@ -23,11 +23,11 @@
 </table>
 {% endmacro %}
 
-{% macro charts(site_id, from_="", to="", marker="") %}
-<div class="charts" data-site="{{ site_id }}" data-from="{{ from_ }}" data-to="{{ to }}" data-marker="{{ marker }}">
+{% macro charts(site_id, from_="", to="", marker="", limit="") %}
+<div class="charts" data-site="{{ site_id }}" data-from="{{ from_ }}" data-to="{{ to }}" data-marker="{{ marker }}" data-limit="{{ limit }}">
   <p class="chart-note" role="status">Loading chart…</p>
   <figure><figcaption>Cell difference (mV)
-    <span class="key"><i class="k1"></i>highest <i class="k2"></i>average <i class="k3"></i>rest limit</span></figcaption><div data-chart="delta"></div></figure>
+    <span class="key"><i class="k1"></i>highest <i class="k2"></i>average <i class="k3"></i>{{ "limit of this alert" if limit else "rest limit" }}</span></figcaption><div data-chart="delta"></div></figure>
   <figure><figcaption>Current (A), positive means charging</figcaption><div data-chart="current"></div></figure>
   <figure><figcaption>State of charge (%)</figcaption><div data-chart="soc"></div></figure>
 </div>
