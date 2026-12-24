@@ -85,9 +85,10 @@ class Frame:
 class PackModel:
     """16 cells in series. The output depends only on seed, scenario and the model second."""
 
-    def __init__(self, scenario: Scenario, seed: int) -> None:
+    def __init__(self, scenario: Scenario, seed: int, drift_start_s: int = 0) -> None:
         self.scenario = scenario
         self.seed = seed
+        self.drift_start_s = drift_start_s
         rng = random.Random(seed)
         self.soc_offset = [rng.gauss(0, 0.3) for _ in range(CELL_COUNT)]
         self.resistance = [BASE_RESISTANCE_MOHM * rng.gauss(1, 0.05) for _ in range(CELL_COUNT)]
@@ -111,7 +112,10 @@ class PackModel:
     def _drift(self, cell: int, second: int) -> float:
         if cell != self.scenario.drift_cell:
             return 0.0
-        return min(self.scenario.drift_max_mv, self.scenario.drift_mv_per_hour * second / HOUR)
+        return min(
+            self.scenario.drift_max_mv,
+            self.scenario.drift_mv_per_hour * max(0, second - self.drift_start_s) / HOUR,
+        )
 
     def temperatures(self, second: int) -> list[float]:
         rng = random.Random(f"{self.seed}:{second}:temps")
@@ -228,6 +232,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--duration", type=int, help="stop after this many model seconds")
     parser.add_argument("--start-offset", type=float, default=0.0, metavar="HOURS",
                         help="start the model this many hours after midnight of day 0")  # fmt: skip
+    parser.add_argument("--drift-start", type=float, default=0.0, metavar="HOURS",
+                        help="model time at which a drifting cell begins to fall")  # fmt: skip
     parser.add_argument("--log-file", type=Path, help="append every sent frame as a JSON line")
     parser.add_argument("--offline", action="store_true",
                         help="write timestamped frames straight into the ingest path")  # fmt: skip
@@ -241,7 +247,7 @@ def main() -> None:
     if args.speed <= 0:
         raise SystemExit("--speed must be positive")
     setup_logging()
-    model = PackModel(SCENARIOS[args.scenario], args.seed)
+    model = PackModel(SCENARIOS[args.scenario], args.seed, round(args.drift_start * HOUR))
     start_second = round(args.start_offset * HOUR)
     if args.offline:
         _run_offline(args, model, start_second)

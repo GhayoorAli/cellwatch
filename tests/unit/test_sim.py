@@ -74,3 +74,10 @@ def test_current_is_positive_when_charging() -> None:
 def test_voltage_curve_is_monotonic() -> None:
     curve = [open_circuit_mv(soc) for soc in range(101)]
     assert curve == sorted(curve)
+
+
+def test_drift_can_start_later() -> None:
+    pack = PackModel(SCENARIOS["drift"], 1, drift_start_s=REST_SECOND)
+    healthy = model("healthy")
+    assert pack.cell_mv(REST_SECOND) == healthy.cell_mv(REST_SECOND)
+    assert healthy.cell_mv(REST_SECOND + HOUR)[6] - pack.cell_mv(REST_SECOND + HOUR)[6] == 15

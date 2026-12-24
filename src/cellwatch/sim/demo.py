@@ -10,6 +10,9 @@ import psycopg
 
 from cellwatch.cli import new_password
 from cellwatch.db import admin
+from cellwatch.sim.bms import HOUR, PackModel
+from cellwatch.sim.offline import run_offline
+from cellwatch.sim.scenarios import SCENARIOS
 
 
 @dataclass(frozen=True)
@@ -59,31 +62,49 @@ def seed_demo(dsn: str, password_file: Path, output: Path) -> None:
             sites.append({"key": site.key, "device": device, "scenario": site.scenario,
                           "seed": site.seed})  # fmt: skip
     (output / "logins.txt").write_text("\n".join(lines) + "\n")
+    model_clock(output)
     marker.write_text(json.dumps(sites, indent=2))
     print("\n".join(lines))
 
 
 HISTORY_HOURS = 26
+CAUGHT_UP_S = 10
+
+
+# The chart then shows the healthy pack, the falling cell and the moment of the alert.
+DRIFT_AFTER_S = 5 * HOUR
+
+
+def model_clock(output: Path) -> tuple[datetime, int]:
+    """Model second 0 of the demo (midnight UTC before the history starts) and the drift start.
+
+    History and live simulators share both, so the model's day follows the clock and a restarted
+    container continues at the right place.
+    """
+    file = output / "clock.json"
+    if not file.exists():
+        start = datetime.now(UTC) - timedelta(hours=HISTORY_HOURS)
+        midnight = start.replace(hour=0, minute=0, second=0, microsecond=0)
+        drift_start_s = int((start - midnight).total_seconds()) + DRIFT_AFTER_S
+        file.write_text(json.dumps([midnight.isoformat(), drift_start_s]))
+    epoch, drift_start_s = json.loads(file.read_text())
+    return datetime.fromisoformat(epoch), drift_start_s
 
 
 def write_history(key: str, output: Path) -> None:
-    """26 hours up to now for one site. The live simulator continues at the same model time."""
-    from cellwatch.sim.bms import HOUR, PackModel
-    from cellwatch.sim.offline import run_offline
-    from cellwatch.sim.scenarios import SCENARIOS
-
-    offset_file = output / f"{key}.offset"
-    if offset_file.exists():
+    """The last 26 hours for one site, in rounds until it has caught up with the clock."""
+    done = output / f"{key}.done"
+    if done.exists():
         return
     site = next(s for s in json.loads((output / "sites.json").read_text()) if s["key"] == key)
-    now = datetime.now(UTC).replace(microsecond=0)
-    start = now - timedelta(hours=HISTORY_HOURS)
-    # The model's day follows the clock, so the solar peak is at noon UTC.
-    start_second = start.hour * HOUR + start.minute * 60 + start.second
-    model = PackModel(SCENARIOS[site["scenario"]], site["seed"])
-    result = run_offline(model, site["device"], start, HISTORY_HOURS * HOUR, start_second)
-    offset_file.write_text(str(start_second / HOUR + HISTORY_HOURS))
-    print(json.dumps(result))
+    epoch, drift_start_s = model_clock(output)
+    model = PackModel(SCENARIOS[site["scenario"]], site["seed"], drift_start_s)
+    start = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=HISTORY_HOURS)
+    while (seconds := int((datetime.now(UTC) - start).total_seconds())) > CAUGHT_UP_S:
+        first = int((start - epoch).total_seconds())
+        print(json.dumps(run_offline(model, site["device"], start, seconds, first)))
+        start += timedelta(seconds=seconds)
+    done.touch()
 
 
 if __name__ == "__main__":
