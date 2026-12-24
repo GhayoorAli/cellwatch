@@ -1,7 +1,7 @@
 #!/bin/sh
 # One simulated home: a BMS simulator and the real agent on the same bus.
 set -eu
-CELLWATCH_AGENT_CAN_CHANNEL=$(sh /app/deploy/edge-bus.sh)
+CHANNEL=$(sh /app/deploy/edge-bus.sh)
 # OFFSET is the model time now, in hours, so that live data continues the simulated history.
 eval "$(python - <<EOF
 import json
@@ -12,9 +12,19 @@ hours = (datetime.now(UTC) - datetime.fromisoformat(epoch)).total_seconds() / 36
 print(f"DEVICE={site['device']} SCENARIO={site['scenario']} SEED={site['seed']} OFFSET={hours:.5f} DRIFT_START={drift_start_s / 3600:.5f}")
 EOF
 )"
-export CELLWATCH_AGENT_CAN_CHANNEL
-export CELLWATCH_AGENT_MQTT_DEVICE_ID="$DEVICE"
-export CELLWATCH_AGENT_MQTT_PASSWORD_FILE="/demo/$SITE.password"
-bms-sim --interface "$CELLWATCH_AGENT_CAN_CHANNEL" --scenario "$SCENARIO" --seed "$SEED" \
+# A file, as on a real device, so that "cellwatch-agent status" works in this container too.
+mkdir -p /etc/cellwatch
+cat > /etc/cellwatch/agent.toml <<EOF
+[can]
+channel = "$CHANNEL"
+[mqtt]
+host = "mosquitto"
+device_id = "$DEVICE"
+password_file = "/demo/$SITE.password"
+ca_file = "/certs/ca.crt"
+[buffer]
+path = "/tmp/outbox.db"
+EOF
+bms-sim --interface "$CHANNEL" --scenario "$SCENARIO" --seed "$SEED" \
   --start-offset "$OFFSET" --drift-start "$DRIFT_START" &
 exec cellwatch-agent run

@@ -96,7 +96,9 @@ On the box, with this repository in `/opt/cellwatch`:
 
 ```sh
 sudo useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin cellwatch
-cd /opt/cellwatch && sudo env UV_PYTHON_INSTALL_DIR=/opt/cellwatch/python uv sync --frozen --no-dev
+cd /opt/cellwatch
+# A Python inside /opt, because the service user cannot read the home directory of root
+sudo env UV_PYTHON_INSTALL_DIR=/opt/cellwatch/python UV_PYTHON_PREFERENCE=only-managed uv sync --frozen --no-dev
 sudo install -D -m 644 deploy/agent.example.toml /etc/cellwatch/agent.toml   # then edit it
 sudo install -m 640 -g cellwatch mqtt.password /etc/cellwatch/mqtt.password
 sudo install -m 644 ca.crt /etc/cellwatch/ca.crt
