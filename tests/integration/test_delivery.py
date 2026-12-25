@@ -61,6 +61,7 @@ def test_malformed_batch_is_stored_acknowledged_and_does_not_block(
     ingest_service.start()
     wait_until(lambda: "mqtt_connected" in ingest_service.log(), 15, "ingest did not connect")
     replies: list[bytes] = []
+    wait_for_login(broker, company)
     client = connect(broker, company.device_name, company.device_password)
     client.on_message = lambda _c, _d, message: replies.append(bytes(message.payload))
     client.subscribe(f"cw/v1/{company.device_name}/ack", qos=1)
@@ -78,6 +79,20 @@ def test_malformed_batch_is_stored_acknowledged_and_does_not_block(
     ).fetchone()
     assert row
     assert zlib.decompress(row[1]) == b'{"v": 9}'
+
+
+def wait_for_login(broker: Broker, company: Company) -> None:
+    """The broker reloads the password file within about a second. Until then a new device is
+    refused, and a client that reconnects by itself would have lost its subscription."""
+
+    def works() -> bool:
+        results: list[object] = []
+        client = connect(broker, company.device_name, company.device_password, results)
+        client.disconnect()
+        client.loop_stop()
+        return not results[0].is_failure  # type: ignore[attr-defined]
+
+    wait_until(works, 10, "device cannot log in")
 
 
 def connect(
@@ -99,15 +114,8 @@ class TestBrokerSecurity:
     def pair(self, factory: Factory, broker: Broker) -> tuple[Company, Company]:
         a, b = factory.company(), factory.company()
 
-        def works(company: Company) -> bool:
-            results: list[object] = []
-            client = connect(broker, company.device_name, company.device_password, results)
-            client.disconnect()
-            client.loop_stop()
-            return not results[0].is_failure  # type: ignore[attr-defined]
-
-        # The broker reloads the password file within about a second.
-        wait_until(lambda: works(a) and works(b), 10, "devices cannot log in")
+        wait_for_login(broker, a)
+        wait_for_login(broker, b)
         return a, b
 
     def test_device_can_use_only_its_own_topics(
