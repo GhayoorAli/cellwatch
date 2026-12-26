@@ -55,7 +55,7 @@ def test_sites_are_sorted_critical_first_and_delay_is_shown(
     assert page.count("<title>Cell ") == 16
     store.open_alert(ingest_conn, company.device, "A2", 5, recent, 160, {})
     listing = manager.get("/sites").text
-    assert listing.index("Critical") < listing.index("AAA quiet")
+    assert listing.index(f"Site of {company.tenant_id}<") < listing.index("AAA quiet<")
 
 
 def test_data_delayed_banner(factory: Factory, ingest_conn: Conn, login: Login) -> None:

@@ -1,20 +1,20 @@
 {% extends "base.html" %}{% set section = "sites" %}
-{% from "_macros.html" import status, alert_table, charts %}
+{% from "_macros.html" import status, alert_table, charts, meter %}
 {% block title %}{{ site.name }} · CellWatch{% endblock %}
 {% block main %}
-<p class="crumb"><a href="/sites">Sites</a></p>
-<h1>{{ site.name }} <small>{{ site.city }}</small></h1>
+<p class="crumb"><a href="/sites">Sites</a> / {{ site.name }}</p>
+<div class="head"><h1>{{ site.name }} <small>{{ site.city }}</small></h1></div>
 <div id="live" hx-get="/sites/{{ site.id }}" hx-trigger="every 10s" hx-select="#live" hx-swap="outerHTML">
-  {% if site.delayed %}<p class="notice" role="status"><strong>Data delayed.</strong> The newest sample is from {{ site.ts|utc }} ({{ site.ts|ago }}).</p>{% endif %}
-  {% if site.clock_suspect %}<p class="notice" role="status"><strong>Device clock is ahead.</strong> New samples are stored, but not used for alerts.</p>{% endif %}
-  {% if site.dropped_frames %}<p class="notice" role="status"><strong>Gap in the data.</strong> The device buffer was full and {{ site.dropped_frames }} frames were deleted before upload.</p>{% endif %}
-  <dl class="facts">
-    <div><dt>Status</dt><dd>{{ status(site.status) }}</dd></div>
-    <div><dt>Cell difference</dt><dd>{% if site.delta_mv is not none %}{{ site.delta_mv }} mV{% else %}–{% endif %}</dd></div>
-    <div><dt>Charge</dt><dd>{% if site.soc is not none %}{{ site.soc }} %{% else %}–{% endif %}</dd></div>
-    <div><dt>Current</dt><dd>{% if site.current_a is not none %}{{ "%.1f"|format(site.current_a) }} A{% else %}–{% endif %}</dd></div>
-    <div><dt>Last contact</dt><dd title="{{ site.last_seen_at|utc }}">{{ site.last_seen_at|ago }}</dd></div>
-    <div><dt>Agent</dt><dd>{{ site.health.get("state", "not seen") }}{% if site.health.get("can") not in (none, "up") %}, CAN {{ site.health["can"]|replace("can_", "") }}{% endif %}</dd></div>
+  {% if site.delayed %}<p class="notice" role="status"><span><strong>Data delayed.</strong> The newest sample is from {{ site.ts|utc }} ({{ site.ts|ago }}).</span></p>{% endif %}
+  {% if site.clock_suspect %}<p class="notice" role="status"><span><strong>Device clock is ahead.</strong> New samples are stored, but not used for alerts.</span></p>{% endif %}
+  {% if site.dropped_frames %}<p class="notice" role="status"><span><strong>Gap in the data.</strong> The device buffer was full and {{ site.dropped_frames }} frames were deleted before upload.</span></p>{% endif %}
+  <dl class="tiles">
+    <div><dt>Status</dt><dd class="text">{{ status(site.status) }}</dd></div>
+    <div><dt>Cell difference</dt><dd>{% if site.delta_mv is not none %}{{ site.delta_mv }} <small>mV</small>{% else %}–{% endif %}</dd></div>
+    <div><dt>Charge</dt><dd>{% if site.soc is not none %}{{ site.soc }} <small>%</small>{{ meter(site.soc) }}{% else %}–{% endif %}</dd></div>
+    <div><dt>Current</dt><dd>{% if site.current_a is not none %}{{ "%.1f"|format(site.current_a) }} <small>A</small>{% else %}–{% endif %}</dd></div>
+    <div><dt>Last contact</dt><dd class="text" title="{{ site.last_seen_at|utc }}">{{ site.last_seen_at|ago }}</dd></div>
+    <div><dt>Agent</dt><dd class="text">{{ site.health.get("state", "not seen") }}{% if site.health.get("can") not in (none, "up") %}, CAN {{ site.health["can"]|replace("can_", "") }}{% endif %}</dd></div>
   </dl>
   {% set bars = cell_bars(site) %}
   <section>
@@ -34,21 +34,21 @@
     </svg>
     <p class="hint">Values in mV. The scale starts just below the lowest cell, so small differences are visible.</p>
     <details><summary>Cell values as a table</summary>
-      <table><tbody>{% for row in bars|batch(4) %}<tr>{% for bar in row %}<th scope="row">Cell {{ bar.cell }}</th><td class="num">{{ bar.mv if bar.mv is not none else "n/a" }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+      <table class="plain"><tbody>{% for row in bars|batch(4) %}<tr>{% for bar in row %}<th scope="row">Cell {{ bar.cell }}</th><td class="num">{{ bar.mv if bar.mv is not none else "n/a" }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
     </details>
     {% else %}<p class="empty">No measurements yet.{% if not site.device %} An operator has to register a device for this site.{% endif %}</p>{% endif %}
   </section>
-  <section>
+  <section class="flush">
     <h2>Alerts</h2>
     {% if alerts %}{{ alert_table(alerts, false) }}{% else %}<p class="empty">No alerts for this site.</p>{% endif %}
   </section>
 </div>
 <section>
-  <h2>History</h2>
+  <div class="card-head"><h2>History</h2>
   <div class="ranges" role="group" aria-label="Time range">
     {% for hours, label in ((1, "1 hour"), (24, "24 hours"), (168, "7 days"), (720, "30 days")) %}
     <button type="button" data-hours="{{ hours }}" aria-pressed="{{ 'true' if hours == 24 else 'false' }}">{{ label }}</button>{% endfor %}
-  </div>
+  </div></div>
   {{ charts(site.id) }}
 </section>
 {% if is_manager %}

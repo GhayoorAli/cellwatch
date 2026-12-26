@@ -2,7 +2,8 @@
 {% block title %}Log in · CellWatch{% endblock %}
 {% block main %}
 <form method="post" action="/login" class="login">
-  <h1>CellWatch</h1>
+  <span class="brand">{{ logo() }} CellWatch</span>
+  <h1>Log in</h1>
   <p>Battery monitoring for installers</p>
   {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
   <input type="hidden" name="csrf_token" value="{{ csrf }}">

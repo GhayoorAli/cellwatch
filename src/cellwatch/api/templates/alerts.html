@@ -2,7 +2,9 @@
 {% from "_macros.html" import alert_table %}
 {% block title %}Alerts · CellWatch{% endblock %}
 {% block main %}
-<h1>Alerts</h1>
-<p class="ranges"><a href="/alerts"{% if not show_all %} aria-current="true"{% endif %}>Unresolved</a><a href="/alerts?show=all"{% if show_all %} aria-current="true"{% endif %}>All</a></p>
-{% if alerts %}{{ alert_table(alerts, true) }}{% else %}<p class="empty">{{ "No alerts yet." if show_all else "No unresolved alerts." }}</p>{% endif %}
+<div class="head">
+  <div><h1>Alerts</h1><p>{{ "Every alert of your sites, newest first." if show_all else "Alerts that still need a response." }}</p></div>
+  <p class="ranges"><a href="/alerts"{% if not show_all %} aria-current="true"{% endif %}>Unresolved</a><a href="/alerts?show=all"{% if show_all %} aria-current="true"{% endif %}>All</a></p>
+</div>
+{% if alerts %}<div class="card flush">{{ alert_table(alerts, true) }}</div>{% else %}<p class="empty">{{ "No alerts yet." if show_all else "No unresolved alerts." }}</p>{% endif %}
 {% endblock %}

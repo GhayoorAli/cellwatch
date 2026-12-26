@@ -1,4 +1,4 @@
-<!doctype html>
+{% from "_macros.html" import logo %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -12,21 +12,21 @@
   <script src="/static/vendor/uplot-1.6.32.min.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
-<body{% if csrf %} hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'{% endif %}>
+<body{% if not user %} class="entry"{% endif %}{% if csrf %} hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'{% endif %}>
 {% if user %}
-<header class="top">
-  <a class="brand" href="/sites">CellWatch</a>
+<header class="top"><div class="top-in">
+  <a class="brand" href="/sites">{{ logo() }} CellWatch</a>
   <nav aria-label="Main">
     <a href="/sites"{% if section == "sites" %} aria-current="page"{% endif %}>Sites</a>
     <a href="/alerts"{% if section == "alerts" %} aria-current="page"{% endif %}>Alerts</a>
     {% if is_manager %}<a href="/settings"{% if section == "settings" %} aria-current="page"{% endif %}>Settings</a>{% endif %}
   </nav>
   <form method="post" action="/logout" class="who">
-    <span title="{{ user.email }}">{{ tenant.name }}</span>
+    <span class="tenant" title="{{ user.email }}"><span class="avatar" aria-hidden="true">{{ tenant.name[:1]|upper }}</span><span class="tenant-name">{{ tenant.name }}</span></span>
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
-    <button class="link">Log out</button>
+    <button class="ghost">Log out</button>
   </form>
-</header>
+</div></header>
 {% endif %}
 <main>{% block main %}{% endblock %}</main>
 <footer>Monitoring demonstration with simulated batteries. Do not rely on it for battery safety.</footer>

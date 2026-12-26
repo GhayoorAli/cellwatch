@@ -3,17 +3,17 @@
 {% block title %}{{ rule.title }} · CellWatch{% endblock %}
 {% block main %}
 <p class="crumb"><a href="/alerts">Alerts</a> / <a href="/sites/{{ site.id }}">{{ site.name }}</a></p>
-<h1>{{ rule.title }}{% if alert.cell %}, cell {{ alert.cell }}{% endif %}</h1>
-<dl class="facts">
-  <div><dt>Severity</dt><dd>{{ status(alert.severity) }}</dd></div>
-  <div><dt>State</dt><dd>{{ status(alert.state) }}</dd></div>
-  <div><dt>Opened</dt><dd>{{ alert.opened_at|utc }}</dd></div>
-  {% if alert.cleared_at %}<div><dt>Condition ended</dt><dd>{{ alert.cleared_at|utc }}</dd></div>{% endif %}
-  {% if alert.peak_mv is not none %}<div><dt>Highest difference</dt><dd>{{ alert.peak_mv }} mV</dd></div>{% endif %}
+<div class="head"><h1>{{ rule.title }}{% if alert.cell %}, cell {{ alert.cell }}{% endif %}</h1></div>
+<dl class="tiles">
+  <div><dt>Severity</dt><dd class="text">{{ status(alert.severity) }}</dd></div>
+  <div><dt>State</dt><dd class="text">{{ status(alert.state) }}</dd></div>
+  <div><dt>Opened</dt><dd class="text">{{ alert.opened_at|utc }}</dd></div>
+  {% if alert.cleared_at %}<div><dt>Condition ended</dt><dd class="text">{{ alert.cleared_at|utc }}</dd></div>{% endif %}
+  {% if alert.peak_mv is not none %}<div><dt>Highest difference</dt><dd>{{ alert.peak_mv }} <small>mV</small></dd></div>{% endif %}
 </dl>
 <div class="columns">
-  <section><h2>What it means</h2><p>{{ rule.explanation }}</p></section>
-  <section><h2>Check first</h2><p>{{ rule.first_check }}</p></section>
+  <section class="guide"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg></span><h2>What it means</h2><p>{{ rule.explanation }}</p></section>
+  <section class="guide"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Check first</h2><p>{{ rule.first_check }}</p></section>
 </div>
 <section><h2>Around the event</h2>{{ charts(site.id, chart_from, chart_to, opened_epoch, alert.params.limit_mv if alert.rule in ("A1", "A2") else "") }}</section>
 {% if alert.state != "resolved" %}
@@ -30,10 +30,10 @@
 <div class="columns">
   <section><h2>History</h2>
     <ol class="history">{% for event, email in history %}
-      <li>{{ status(event.new_state) }} <span>{{ event.at|utc }}, {{ email or "CellWatch" }}</span>{% if event.comment %}<p>{{ event.comment }}</p>{% endif %}</li>{% endfor %}</ol>
+      <li>{{ status(event.new_state) }} <span class="when">{{ event.at|utc }}, {{ email or "CellWatch" }}</span>{% if event.comment %}<p>{{ event.comment }}</p>{% endif %}</li>{% endfor %}</ol>
   </section>
   <section><h2>Limits used</h2>
-    <table><tbody>{% for key, value in alert.params.items() %}<tr><th scope="row">{{ PARAM_LABELS.get(key, key) }}</th><td class="num">{{ value }}</td></tr>{% endfor %}</tbody></table>
+    <table class="plain"><tbody>{% for key, value in alert.params.items() %}<tr><th scope="row">{{ PARAM_LABELS.get(key, key) }}</th><td class="num">{{ value }}</td></tr>{% endfor %}</tbody></table>
   </section>
 </div>
 {% endblock %}

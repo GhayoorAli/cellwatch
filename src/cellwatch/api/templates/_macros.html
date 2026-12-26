@@ -1,7 +1,16 @@
+{% macro logo() -%}
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-bg" width="32" height="32"/><path class="logo-bars" d="M8 24V11M13.3 24V11M18.6 24v-7M24 24V11"/></svg>
+{%- endmacro %}
+
 {% macro status(kind) -%}
 {% set names = {"critical": "Critical", "warning": "Warning", "silent": "Silent", "delayed": "Data delayed", "waiting": "No data yet", "ok": "OK", "open": "Open", "acknowledged": "Acknowledged", "resolved": "Resolved"} %}
 {% set marks = {"critical": "▲", "warning": "◆", "silent": "○", "delayed": "◔", "waiting": "○", "ok": "●", "open": "●", "acknowledged": "◐", "resolved": "✓"} %}
 <span class="status {{ kind }}"><span aria-hidden="true">{{ marks[kind] }}</span> {{ names[kind] }}</span>
+{%- endmacro %}
+
+{# The width is an SVG attribute, because the content security policy allows no inline styles. #}
+{% macro meter(percent) -%}
+<svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="6"/><rect class="fill" width="{{ [0, [percent, 100]|min]|max }}" height="6"/></svg>
 {%- endmacro %}
 
 {% macro alert_table(rows, show_site) %}

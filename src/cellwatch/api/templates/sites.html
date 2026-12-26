@@ -1,26 +1,33 @@
 {% extends "base.html" %}{% set section = "sites" %}
-{% from "_macros.html" import status %}
+{% from "_macros.html" import status, meter %}
 {% block title %}Sites · CellWatch{% endblock %}
 {% block main %}
-<h1>Sites</h1>
+<div class="head"><div><h1>Sites</h1><p>Live state of every battery, with the sites that need attention first.</p></div></div>
 <div id="site-list" hx-get="/sites" hx-trigger="every 15s" hx-select="#site-list" hx-swap="outerHTML">
 {% if sites %}
+<dl class="tiles">
+  <div><dt>Sites</dt><dd>{{ sites|length }}</dd></div>
+  <div><dt>With a critical alert</dt><dd>{{ sites|selectattr("status", "equalto", "critical")|list|length }}</dd></div>
+  <div><dt>With a warning</dt><dd>{{ sites|selectattr("status", "equalto", "warning")|list|length }}</dd></div>
+  <div><dt>Unresolved alerts</dt><dd>{{ sites|sum(attribute="unresolved") }}</dd></div>
+</dl>
+<div class="card flush">
 <table class="stack">
-  <thead><tr><th>Status</th><th>Site</th><th>City</th><th class="num">Charge</th><th class="num">Cell difference</th><th class="num">Open alerts</th><th>Last contact</th></tr></thead>
+  <thead><tr><th>Status</th><th>Site</th><th>Charge</th><th class="num">Cell difference</th><th class="num">Open alerts</th><th>Last contact</th></tr></thead>
   <tbody>
   {% for site in sites %}
   <tr>
     <td>{{ status(site.status) }}</td>
-    <td data-label="Site"><a href="/sites/{{ site.id }}">{{ site.name }}</a></td>
-    <td data-label="City">{{ site.city }}</td>
-    <td data-label="Charge" class="num">{% if site.soc is not none %}{{ site.soc }} %{% else %}–{% endif %}</td>
+    <td data-label="Site"><span><a href="/sites/{{ site.id }}">{{ site.name }}</a><span class="sub">{{ site.city }}</span></span></td>
+    <td data-label="Charge">{% if site.soc is not none %}<span class="soc">{{ meter(site.soc) }}{{ site.soc }} %</span>{% else %}–{% endif %}</td>
     <td data-label="Cell difference" class="num">{% if site.delta_mv is not none %}{{ site.delta_mv }} mV{% else %}–{% endif %}</td>
-    <td data-label="Open alerts" class="num">{{ site.unresolved }}</td>
+    <td data-label="Open alerts" class="num"><span class="count{% if site.unresolved %} some{% endif %}">{{ site.unresolved }}</span></td>
     <td data-label="Last contact"><span title="{{ site.last_seen_at|utc }}">{{ site.last_seen_at|ago }}</span></td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
 <p class="empty">Your company has no sites yet.{% if is_manager %} Add the first one in <a href="/settings">Settings</a>.{% endif %}</p>
 {% endif %}
