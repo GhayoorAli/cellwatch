@@ -6,7 +6,8 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 function withGaps(data) {
   const series = ["delta_max", "delta_avg", "current", "soc"];
   const out = { t: [], delta_max: [], delta_avg: [], current: [], soc: [] };
-  const maxGap = Math.max(3 * data.bucket_s, 10);
+  // Some BMS send only every 10 s. Three missed messages are a hole, fewer are not.
+  const maxGap = Math.max(3 * data.bucket_s, 35);
   data.t.forEach((t, i) => {
     if (i > 0 && t - data.t[i - 1] > maxGap) {
       out.t.push(data.t[i - 1] + data.bucket_s);

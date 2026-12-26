@@ -2,7 +2,6 @@
 .PHONY: help setup env certs check lint types test test-unit test-database test-delivery vcan up demo demo-logins down clean drop-test evidence
 
 COMPOSE := docker compose
-SITES := site1 site2 site3 site4 site5
 DROPS ?= 50
 
 help: ## Show this list
@@ -47,11 +46,10 @@ vcan: ## Create vcan0 (Linux, needs root)
 up: env certs ## Start the server without demo data
 	$(COMPOSE) up -d --build --wait timescaledb mosquitto ingest api
 
-demo: up ## Start everything with 2 SIMULATED companies and 5 sites
+demo: up ## Start everything with 2 SIMULATED companies and 25 sites
 	@$(COMPOSE) run --rm admin seed-demo --output /demo
-	@echo "Writing 26 hours of simulated history for each site (about a minute)"
-	@pids=; for s in $(SITES); do $(COMPOSE) run --rm history $$s & pids="$$pids $$!"; done; \
-	 for p in $$pids; do wait $$p || exit 1; done
+	@echo "Writing 26 hours of simulated history for each site (a few minutes)"
+	@$(COMPOSE) run --rm history > /dev/null
 	$(COMPOSE) --profile demo up -d
 	@$(MAKE) --no-print-directory demo-logins
 
@@ -60,10 +58,10 @@ demo-logins: ## Show the demo logins again
 	@echo; echo "Open http://localhost:$$(sed -n 's/^CW_WEB_PORT=//p' .env)"
 
 down: ## Stop all containers, keep the data
-	$(COMPOSE) --profile demo down
+	$(COMPOSE) --profile demo down --remove-orphans
 
 clean: ## Stop and DELETE the data of this project
-	$(COMPOSE) --profile demo --profile tools down -v
+	$(COMPOSE) --profile demo --profile tools down -v --remove-orphans
 
 drop-test: env certs ## Cut the network DROPS times (default 50, about 25 min) and compare every frame
 	uv run python tools/drop_test.py --drops $(DROPS)

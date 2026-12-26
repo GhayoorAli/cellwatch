@@ -58,3 +58,12 @@ Counting rows is not proof. The drop test keeps two independent records: the sim
 trigger that copies every row the agent commits. It then compares number, time, ID and bytes with
 the server. Frames that never reached SQLite, for example while the agent was killed, are counted
 separately. Those are real losses, but not network losses.
+
+## After release: a demo fleet of 25 sites
+Five sites were cheap; 25 were not. Measured, each site container needs about 80 MiB, because the
+simulator and the agent are two Python processes, and 25 sites at one message set per second add
+about 3.5 GB of raw frames a day. The answer keeps the honest part and shrinks the rest: five sites
+run exactly as specified, and the other 18 live sites share one process, where each still runs
+the real agent code and uploads over MQTT, but reads an in-process CAN bus from a simulated BMS
+that sends every 10 s. The households also differ in charge current, start level and time of day,
+through a `Profile` whose defaults are the old fixed day, so no test or evidence number moved.

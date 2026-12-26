@@ -18,9 +18,15 @@ Needs Docker with Compose, [uv](https://docs.astral.sh/uv/), `make` and `openssl
 make demo
 ```
 
-This builds the image, creates two installer companies with five sites, writes 26 hours of simulated
-history and starts five simulated homes. It takes about three minutes and prints the logins. Open
+This builds the image, creates two installer companies with 25 sites, writes 26 hours of simulated
+history and starts the simulated homes. It takes about three minutes and prints the logins. Open
 <http://localhost:8480>. `make down` stops it and `make clean` also deletes its data.
+
+The demo fleet shows the states an installer meets: healthy packs, three drifting cells, two
+loose connections, a hot pack, a missing sensor, a BMS that fell silent, a device that went offline and a site that
+still waits for its device. Five sites send every second and each runs in its own container. The other 18 live sites send
+every 10 s and share one process with an in-process CAN bus, so the demo needs about 1 GB of memory
+and its database grows by about 1 GB a day while it runs ([decision 20](docs/decisions.md)).
 
 | Command | What it does |
 |---|---|

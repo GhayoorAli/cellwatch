@@ -53,26 +53,41 @@ def open_circuit_mv(soc: float) -> float:
     return OCV_CURVE[-1][1]
 
 
-def household_current(second: int) -> float:
+@dataclass(frozen=True)
+class Profile:
+    """How one simulated household uses its battery. The defaults are the reference day that the
+    tests and the evidence use; the demo varies them so that its sites do not look identical."""
+
+    charge_a: float = CHARGE_A
+    discharge_a: float = DISCHARGE_A
+    start_soc: float = START_SOC
+    shift_s: int = 0  # this household's day runs this much later
+    period_s: int = 1  # the BMS sends its messages every this many seconds
+
+
+REFERENCE = Profile()
+
+
+def household_current(second: int, profile: Profile = REFERENCE) -> float:
     """Solar charging late morning, evening discharge, standby otherwise."""
-    hour = (second % DAY) / HOUR
+    hour = ((second - profile.shift_s) % DAY) / HOUR
     if 10 <= hour < 14:
-        return CHARGE_A
+        return profile.charge_a
     if 18 <= hour < 21:
-        return DISCHARGE_A
+        return profile.discharge_a
     return STANDBY_A
 
 
-def _soc_at(second: int) -> float:
+def _soc_at(second: int, profile: Profile = REFERENCE) -> float:
     """State of charge at a model second, so a simulation can start in the middle of a day."""
-    day_s = second % DAY
+    day_s = (second - profile.shift_s) % DAY
     charge = max(0, min(day_s, 14 * HOUR) - 10 * HOUR)
     discharge = max(0, min(day_s, 21 * HOUR) - 18 * HOUR)
     standby = day_s - charge - discharge
-    amp_seconds = charge * CHARGE_A + discharge * DISCHARGE_A + standby * STANDBY_A
-    # Each day starts at START_SOC: the household profile is almost balanced and a simulated
+    amp_seconds = charge * profile.charge_a + discharge * profile.discharge_a + standby * STANDBY_A
+    # Each day starts at start_soc: the household profile is almost balanced and a simulated
     # BMS recalibrates at midnight. This keeps long runs inside a realistic range.
-    return START_SOC + amp_seconds / HOUR / CAPACITY_AH * 100
+    return profile.start_soc + amp_seconds / HOUR / CAPACITY_AH * 100
 
 
 @dataclass(frozen=True)
@@ -85,8 +100,11 @@ class Frame:
 class PackModel:
     """16 cells in series. The output depends only on seed, scenario and the model second."""
 
-    def __init__(self, scenario: Scenario, seed: int, drift_start_s: int = 0) -> None:
+    def __init__(
+        self, scenario: Scenario, seed: int, drift_start_s: int = 0, profile: Profile = REFERENCE
+    ) -> None:
         self.scenario = scenario
+        self.profile = profile
         self.seed = seed
         self.drift_start_s = drift_start_s
         rng = random.Random(seed)
@@ -98,7 +116,7 @@ class PackModel:
 
     def cell_mv(self, second: int) -> list[int]:
         rng = random.Random(f"{self.seed}:{second}:cells")
-        soc, current = _soc_at(second), household_current(second)
+        soc, current = _soc_at(second, self.profile), household_current(second, self.profile)
         cells = []
         for index in range(CELL_COUNT):
             mv = open_circuit_mv(soc + self.soc_offset[index])
@@ -119,7 +137,7 @@ class PackModel:
 
     def temperatures(self, second: int) -> list[float]:
         rng = random.Random(f"{self.seed}:{second}:temps")
-        base = 24.0 + abs(household_current(second)) * 0.15
+        base = 24.0 + abs(household_current(second, self.profile)) * 0.15
         temps = [round(base + rng.gauss(0, 0.2), 1) for _ in range(4)]
         if self.scenario.hot_sensor:
             heat = min(1.0, second / 600) * (self.scenario.hot_peak_c - base)
@@ -131,13 +149,15 @@ class PackModel:
         silent_after = self.scenario.silent_after_s
         if silent_after is not None and second >= silent_after:
             return []
+        if second % self.profile.period_s:
+            return []
         payloads = list(self._payloads(second))
         return [Frame(i * 2000, can_id, data) for i, (can_id, data) in enumerate(payloads)]
 
     def _payloads(self, second: int) -> Iterator[tuple[int, bytes]]:
         dbc = load_dbc()
         cells = self.cell_mv(second)
-        current = household_current(second)
+        current = household_current(second, self.profile)
         available = [mv for mv in cells if mv != CELL_NOT_AVAILABLE]
         pack_mv = sum(available) / len(available) * CELL_COUNT
         state = STATE_IDLE
@@ -150,7 +170,7 @@ class PackModel:
                 {
                     "PackVoltage": round(pack_mv / 1000, 2),
                     "PackCurrent": current,
-                    "SoC": round(_soc_at(second)),
+                    "SoC": round(_soc_at(second, self.profile)),
                     "SoH": 98,
                     "MaxTemp": round(max(self.temperatures(second))),
                     "State": state,

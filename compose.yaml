@@ -105,7 +105,20 @@ services:
   site4: {<<: *edge, environment: {<<: *edge-env, SITE: site4, CW_BUS_NUMBER: "14"}}
   site5: {<<: *edge, environment: {<<: *edge-env, SITE: site5, CW_BUS_NUMBER: "15"}}
 
-  # Writes 26 hours of simulated history for one site through the ingest path.
+  # The other 18 live simulated homes in one process: the same agent code, an in-process CAN bus and
+  # a BMS that sends every 10 s. 18 more containers would need about 1.5 GB of memory.
+  fleet:
+    <<: *app
+    profiles: [demo]
+    user: root  # reads the device passwords in the demo volume
+    command: [python, -m, cellwatch.sim.demo, fleet]
+    environment:
+      CELLWATCH_AGENT_MQTT_HOST: mosquitto
+      CELLWATCH_AGENT_MQTT_CA_FILE: /certs/ca.crt
+    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro", "demo:/demo:ro"]
+    depends_on: {ingest: {condition: service_started}}
+
+  # Writes 26 hours of simulated history for every demo site through the ingest path.
   history:
     <<: *app
     profiles: [tools]
@@ -113,6 +126,6 @@ services:
     user: root
     environment: *ingest-env
     volumes: [demo:/demo]
-    entrypoint: [python, -m, cellwatch.sim.demo]
+    entrypoint: [python, -m, cellwatch.sim.demo, history]
 
 volumes: {db: , mqtt_auth: , mqtt_data: , demo: }
