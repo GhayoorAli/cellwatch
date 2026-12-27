@@ -130,7 +130,8 @@ td a:hover { text-decoration: underline; }
 .cell-summary.is-bad { border-left-color: var(--critical); background: color-mix(in srgb, var(--critical) 8%, var(--surface)); }
 .cells { width: 100%; max-width: 940px; display: block; margin: 0 auto 8px; }
 .cells path { fill: var(--series-1); }
-.cells .issue path { fill: var(--critical); }
+.cells .issue path { fill: var(--series-2); }
+.cells .issue.is-bad path { fill: var(--critical); }
 .cells text { font-size: 11px; text-anchor: middle; fill: var(--ink); font-weight: 600; }
 .cells .cell-no { fill: var(--muted); font-weight: 400; }
 .cells .mark { font-size: 10px; font-weight: 400; fill: var(--muted); }

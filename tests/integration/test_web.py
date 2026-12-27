@@ -211,12 +211,12 @@ def test_cell_summary_names_the_cell_and_compares_with_the_last_rest(
     assert "mV above the other cells.</strong>" in page
     assert "At the last rest (01 Dec, 00:00 UTC) it was level with the others" in page
     assert "extra resistance in this cell or its connection" in page
-    assert page.count('class="issue"') == 1  # only this bar is red
-    assert '<g transform="translate(160 18)" class="issue">' in page  # the fifth bar
+    assert page.count('class="issue') == 1  # only this bar is coloured
+    assert '<g transform="translate(160 18)" class="issue is-bad">' in page  # the fifth bar, red
 
     store_all(ingest_conn, healthy.device, to_batches(simulated("healthy", 20)))
     page = login(healthy.technician, healthy.password).get(f"/sites/{healthy.site_id}").text
     assert 'class="cell-summary is-ok"' in page
     assert "<strong>No cell stands out.</strong>" in page
     assert "Likely cause" not in page
-    assert 'class="issue"' not in page
+    assert 'class="issue' not in page
