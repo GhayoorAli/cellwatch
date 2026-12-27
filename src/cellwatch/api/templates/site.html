@@ -23,8 +23,8 @@
     {% if bars %}
     <svg class="cells" viewBox="0 0 640 172" role="img" aria-label="Voltage of 16 cells. Highest cell {{ site.max_cell }}, lowest cell {{ site.min_cell }}, difference {{ site.delta_mv }} mV.">
       {% for bar in bars %}
-      <g transform="translate({{ loop.index0 * 40 }} 18)" class="{{ bar.kind }}">
-        <title>Cell {{ bar.cell }}: {% if bar.mv is none %}not available{% else %}{{ bar.mv }} mV{% endif %}</title>
+      <g transform="translate({{ loop.index0 * 40 }} 18)" class="{{ "issue" if bar.issue else "" }}">
+        <title>Cell {{ bar.cell }}: {% if bar.mv is none %}not available{% else %}{{ bar.mv }} mV{% endif %}{% if bar.issue %}, away from the other cells{% endif %}</title>
         {% if bar.mv is none %}<text x="20" y="116">n/a</text>
         {% else %}<path d="M8 120V{{ bar.y + 4 }}q0-4 4-4h16q4 0 4 4V120z"/>{% endif %}
         {% if bar.kind %}<text x="20" y="{{ bar.y - 5 }}">{{ bar.mv }}</text>{% endif %}
@@ -33,7 +33,7 @@
       </g>
       {% endfor %}
     </svg>
-    <p class="hint">Values in mV. The scale starts just below the lowest cell, so small differences are visible.</p>
+    <p class="hint">Values in mV. A red bar is the cell that is away from the others. The scale starts just below the lowest cell, so small differences are visible.</p>
     <details><summary>Cell values as a table</summary>
       <table class="plain"><tbody>{% for row in bars|batch(4) %}<tr>{% for bar in row %}<th scope="row">Cell {{ bar.cell }}</th><td class="num">{{ bar.mv if bar.mv is not none else "n/a" }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
     </details>

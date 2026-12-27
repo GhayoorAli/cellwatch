@@ -7,6 +7,7 @@ from typing import Any
 from fastapi.templating import Jinja2Templates
 
 from cellwatch.alerts.rules import RULES
+from cellwatch.api.cells import find_outlier
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
@@ -38,13 +39,16 @@ def cell_bars(site: Any) -> list[dict[str, Any]]:
     low, high = min(values), max(values)
     margin = max(20, (high - low) // 2)
     floor, top = low - margin, high + margin
+    # Colour says health, not rank: "highest" is not "best". Same rule as the summary above.
+    found = find_outlier(site.cell_mv)
+    issue = found.cell if found else None
     bars = []
     for index, mv in enumerate(site.cell_mv):
         cell = index + 1
         height = 0 if mv is None else round((mv - floor) / (top - floor) * BAR_HEIGHT, 1)
         kind = "low" if cell == site.min_cell else "high" if cell == site.max_cell else ""
         bars.append({"cell": cell, "mv": mv, "height": height, "y": BAR_HEIGHT - height,
-                     "kind": kind})  # fmt: skip
+                     "kind": kind, "issue": cell == issue})  # fmt: skip
     return bars
 
 
