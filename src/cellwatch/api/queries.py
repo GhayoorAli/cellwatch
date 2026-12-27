@@ -164,6 +164,7 @@ class Chart:
     delta_avg: list[float | None] = field(default_factory=list)
     current: list[float | None] = field(default_factory=list)
     soc: list[float | None] = field(default_factory=list)
+    temp: list[float | None] = field(default_factory=list)
 
 
 def bucket_seconds(start: datetime, end: datetime) -> int:
@@ -195,6 +196,36 @@ GROUP BY 1 ORDER BY 1
 """
 
 
+# Temperature has no minute aggregate. A sensor reports every 5 s, so even 30 days of one site
+# are few enough rows to group directly.
+TEMP_CHART_SQL = """
+SELECT extract(epoch FROM time_bucket(make_interval(secs => :bucket), v.ts))::bigint AS epoch,
+       max(v.max_c) AS temp
+FROM temp_samples_v v JOIN devices d ON d.id = v.device_id
+WHERE d.site_id = :site AND v.ts >= :start AND v.ts < :end AND NOT v.clock_suspect
+GROUP BY 1 ORDER BY 1
+"""
+
+LATEST_TEMP_SQL = """
+SELECT v.ts, v.max_c, v.hottest, v.celsius FROM temp_samples_v v
+WHERE v.device_id IN (SELECT id FROM devices WHERE site_id = :site) AND NOT v.clock_suspect
+ORDER BY v.ts DESC LIMIT 1
+"""
+
+
+@dataclass(frozen=True)
+class Temperature:
+    ts: datetime
+    max_c: float
+    hottest: int  # sensor number, from 1
+    celsius: list[float]
+
+
+def latest_temperature(db: Session, site_id: int) -> Temperature | None:
+    row = db.execute(text(LATEST_TEMP_SQL), {"site": site_id}).one_or_none()
+    return Temperature(row.ts, row.max_c, row.hottest, list(row.celsius)) if row else None
+
+
 def _rounded(value: Any) -> float | None:
     return None if value is None else round(float(value), 2)
 
@@ -202,12 +233,17 @@ def _rounded(value: Any) -> float | None:
 def chart(db: Session, site_id: int, start: datetime, end: datetime) -> Chart:
     bucket_s = bucket_seconds(start, end)
     sql = SAMPLES_CHART_SQL if bucket_s < 60 else MINUTES_CHART_SQL
-    rows = db.execute(text(sql), {"bucket": bucket_s, "site": site_id, "start": start, "end": end})
+    values = {"bucket": bucket_s, "site": site_id, "start": start, "end": end}
+    cells = {row.epoch: row for row in db.execute(text(sql), values)}
+    temps = {row.epoch: row.temp for row in db.execute(text(TEMP_CHART_SQL), values)}
     result = Chart(bucket_s)
-    for row in rows:
-        result.t.append(row.epoch)
-        result.delta_max.append(_rounded(row.delta_max))
-        result.delta_avg.append(_rounded(row.delta_avg))
-        result.current.append(_rounded(row.current))
-        result.soc.append(_rounded(row.soc))
+    # Both use the same buckets. A bucket can hold only one of the two kinds of measurement.
+    for epoch in sorted(cells.keys() | temps.keys()):
+        row = cells.get(epoch)
+        result.t.append(epoch)
+        result.delta_max.append(_rounded(row.delta_max) if row else None)
+        result.delta_avg.append(_rounded(row.delta_avg) if row else None)
+        result.current.append(_rounded(row.current) if row else None)
+        result.soc.append(_rounded(row.soc) if row else None)
+        result.temp.append(_rounded(temps.get(epoch)))
     return result

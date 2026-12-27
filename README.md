@@ -53,6 +53,8 @@ HOME SITE (Linux)                                SERVER (Docker Compose)
 - **Alerts use frame time.** Data that arrives hours late gives the same alerts as live data.
 - **Tenant isolation is in PostgreSQL.** The API role has no rights on telemetry tables and reads
   them through views that are filtered by row-level security.
+- **Temperature is stored and drawn.** Every temperature frame becomes a row, so the site and alert
+  pages show the hottest sensor as a value and as a chart with its limit ([decision 23](docs/decisions.md)).
 - **The site page names the cell.** Above the cell bars it says which cell is away from the others
   and gives a likely cause, by comparing that cell with the last sample at rest. This is a hint, not
   an alert ([decision 21](docs/decisions.md)).

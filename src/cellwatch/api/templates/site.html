@@ -13,6 +13,7 @@
     <div><dt>Cell difference</dt><dd>{% if site.delta_mv is not none %}{{ site.delta_mv }} <small>mV</small>{% else %}–{% endif %}</dd></div>
     <div><dt>Charge</dt><dd>{% if site.soc is not none %}{{ site.soc }} <small>%</small>{{ meter(site.soc) }}{% else %}–{% endif %}</dd></div>
     <div><dt>Current</dt><dd>{% if site.current_a is not none %}{{ "%.1f"|format(site.current_a) }} <small>A</small>{% else %}–{% endif %}</dd></div>
+    <div><dt>Temperature</dt><dd{% if temperature %} title="Sensor {{ temperature.hottest }} at {{ temperature.ts|utc }}. All sensors: {{ temperature.celsius|map("round", 1)|join(", ") }} °C"{% endif %}>{% if temperature %}<span{% if temperature.max_c > thresholds.a4.limit_c %} class="bad"{% endif %}>{{ "%.1f"|format(temperature.max_c) }}</span> <small>°C, sensor {{ temperature.hottest }}</small>{% else %}–{% endif %}</dd></div>
     <div><dt>Last contact</dt><dd class="text" title="{{ site.last_seen_at|utc }}">{{ site.last_seen_at|ago }}</dd></div>
     <div><dt>Agent</dt><dd class="text">{{ site.health.get("state", "not seen") }}{% if site.health.get("can") not in (none, "up") %}, CAN {{ site.health["can"]|replace("can_", "") }}{% endif %}</dd></div>
   </dl>

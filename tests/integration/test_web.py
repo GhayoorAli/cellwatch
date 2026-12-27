@@ -99,12 +99,24 @@ def test_chart_data(factory: Factory, ingest_conn: Conn, login: Login) -> None:
     assert len(fine["t"]) == 300
     assert fine["soc"][0] == 30
     assert (fine["limit_mv"], fine["strong_mv"], fine["rest_a"]) == (50, 150, 2.0)
+    assert fine["temp_limit_c"] == 50.0
+    # A temperature frame every 5 s, in the bucket of its second, and nothing made up in between.
+    assert [value is not None for value in fine["temp"][:6]] == [
+        True,
+        False,
+        False,
+        False,
+        False,
+        True,
+    ]
+    assert 23 < fine["temp"][0] < 26
     # A wide range is served by the continuous aggregate. Rows older than its last refresh are
     # not visible there until the next one, so the test does not rely on when the policy runs.
     refresh_minutes(factory.conn)
     coarse = get(START - timedelta(days=10), START + timedelta(days=10))
     assert 0 < len(coarse["t"]) <= 2
     assert max(coarse["delta_max"]) == max(fine["delta_max"])
+    assert max(coarse["temp"]) == max(value for value in fine["temp"] if value is not None)
     url = f"/api/sites/{company.site_id}/cells"
     reversed_range = "from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z"
     too_long, no_time_zone = "from=2020-01-01T00:00:00Z", "from=2026-12-01T00:00:00"
@@ -222,3 +234,28 @@ def test_cell_summary_names_the_cell_and_compares_with_the_last_rest(
     assert "<strong>No cell stands out.</strong>" in page
     assert "Likely cause" not in page
     assert 'class="issue' not in page
+
+
+def test_temperature_is_shown_on_the_site_and_on_its_alert(
+    factory: Factory, ingest_conn: Conn, login: Login
+) -> None:
+    company = factory.company(users=True)
+    # The simulated fault heats sensor 2 to 56 degrees within ten minutes. Start after that.
+    hot = to_batches(simulated("overtemp", 120, start_second=900))
+    (alert_id,) = store_all(ingest_conn, company.device, hot)
+    client = login(company.technician, company.password)
+    page = client.get(f"/sites/{company.site_id}").text
+    assert "<dt>Temperature</dt>" in page
+    assert '<span class="bad">56.0</span> <small>°C, sensor 2</small>' in page
+    page = client.get(f"/alerts/{alert_id}").text
+    assert "<dt>Measured when it opened</dt>" in page
+    assert '<span class="bad">56.0</span> <small>°C, sensor 2</small>' in page
+    assert "<dt>Limit</dt><dd>50.0 <small>°C</small></dd>" in page
+    assert 'data-temp-limit="50.0"' in page
+    assert 'data-chart="temp"' in page
+
+    cool = factory.company(users=True)
+    store_all(ingest_conn, cool.device, to_batches(simulated("healthy", 20)))
+    page = login(cool.technician, cool.password).get(f"/sites/{cool.site_id}").text
+    assert "<dt>Temperature</dt>" in page
+    assert 'class="bad"' not in page.split("<dt>Temperature</dt>")[1].split("</dd>")[0]

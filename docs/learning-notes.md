@@ -78,3 +78,15 @@ level at rest and off under load has a resistance problem, and a cell that is of
 holds a different charge. The page therefore reads one more sample, the newest one without current,
 and only when a cell is out under load. The cause is worded as a hint, because it is one comparison
 and not a measurement of resistance.
+
+## After release: where is the temperature?
+The over-temperature alert worked, but the page showed cell voltages, current and charge, and
+the temperature only in a table at the bottom. The cause was in the data model: temperatures were
+decoded for the alert and then thrown away, so nothing could be drawn. The first idea was a column
+in `cell_samples`. That fails on timing: the BMS sends temperatures every 5 s and cells every
+second, so a sample would need a frame up to 5 s away, while ingest rebuilds samples from frames
+only 2 s around the new ones. The stored result would then depend on where a batch was cut, which
+is exactly what the property test forbids. A table with one row per temperature frame has no such
+coupling: each frame becomes one row, a repeated frame is ignored by its key, and old data is
+filled in from the raw frames by the migration. The chart then joins both kinds of data by time
+bucket, and holds a temperature reading until the next one arrives.

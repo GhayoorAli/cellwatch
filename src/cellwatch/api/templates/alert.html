@@ -9,13 +9,17 @@
   <div><dt>State</dt><dd class="text">{{ status(alert.state) }}</dd></div>
   <div><dt>Opened</dt><dd class="text">{{ alert.opened_at|utc }}</dd></div>
   {% if alert.cleared_at %}<div><dt>Condition ended</dt><dd class="text">{{ alert.cleared_at|utc }}</dd></div>{% endif %}
+  {% if alert.rule == "A4" and alert.params.celsius is defined %}
+  <div><dt>Measured when it opened</dt><dd><span class="bad">{{ "%.1f"|format(alert.params.celsius) }}</span> <small>°C, sensor {{ alert.params.sensor }}</small></dd></div>
+  <div><dt>Limit</dt><dd>{{ "%.1f"|format(alert.params.limit_c) }} <small>°C</small></dd></div>
+  {% endif %}
   {% if alert.peak_mv is not none %}<div><dt>Highest difference</dt><dd>{{ alert.peak_mv }} <small>mV</small></dd></div>{% endif %}
 </dl>
 <div class="columns">
   <section class="guide"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg></span><h2>What it means</h2><p>{{ rule.explanation }}</p></section>
   <section class="guide"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Check first</h2><p>{{ rule.first_check }}</p></section>
 </div>
-<section><h2>Around the event</h2>{{ charts(site.id, chart_from, chart_to, opened_epoch, alert.params.limit_mv if alert.rule in ("A1", "A2") else "") }}</section>
+<section><h2>Around the event</h2>{{ charts(site.id, chart_from, chart_to, opened_epoch, alert.params.limit_mv if alert.rule in ("A1", "A2") else "", alert.params.limit_c if alert.rule == "A4" else "") }}</section>
 {% if alert.state != "resolved" %}
 <section><h2>Your response</h2>
   <form method="post" class="respond">

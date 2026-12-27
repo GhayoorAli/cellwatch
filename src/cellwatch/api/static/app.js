@@ -5,10 +5,22 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 // Some BMS send only every 10 s. Three missed messages are a hole, fewer are not.
 const holeAfter = (bucket) => Math.max(3 * bucket, 35);
 
+// Temperature arrives every 5 s, the cells every second. Between two readings the last one still
+// holds, but not across a hole: there nothing is known.
+function heldTemperature(data) {
+  const hold = holeAfter(data.bucket_s);
+  let last = null;
+  let lastAt = 0;
+  return data.temp.map((value, i) => {
+    if (value != null) { last = value; lastAt = data.t[i]; return value; }
+    return last != null && data.t[i] - lastAt <= hold ? last : null;
+  });
+}
+
 // A line across a hole in the data would show measurements that do not exist.
 function withGaps(data) {
-  const series = ["delta_max", "delta_avg", "current", "soc"];
-  const out = { t: [], delta_max: [], delta_avg: [], current: [], soc: [] };
+  const series = ["delta_max", "delta_avg", "current", "soc", "temp"];
+  const out = { t: [], delta_max: [], delta_avg: [], current: [], soc: [], temp: [] };
   const maxGap = holeAfter(data.bucket_s);
   data.t.forEach((t, i) => {
     if (i > 0 && t - data.t[i - 1] > maxGap) {
@@ -89,6 +101,14 @@ function story(kind, point, limits) {
     const sign = point.current > 0 ? "+" : "";
     const apart = point.delta_max == null ? null : `The cells were ${whole(point.delta_max)} mV apart at that moment.`;
     return { value: `Current: ${sign}${point.current.toFixed(1)} A`, lines: [moving.text, apart] };
+  }
+  if (kind === "temp") {
+    if (point.temp == null) return null;
+    const read = `The hottest sensor measured ${point.temp.toFixed(1)} °C`;
+    let meaning = `below the limit of ${limits.temp_limit_c} °C. That is normal.`;
+    if (point.temp > limits.temp_limit_c) meaning = `above the limit of ${limits.temp_limit_c} °C. That is too hot for the battery.`;
+    else if (point.temp > limits.temp_limit_c - 5) meaning = `close to the limit of ${limits.temp_limit_c} °C.`;
+    return { value: `Temperature: ${point.temp.toFixed(1)} °C`, lines: [`${read}, ${meaning}`, moving && moving.text] };
   }
   if (point.soc == null) return null;
   const trend = { charging: "and filling up", discharging: "and emptying", resting: "and holding its level" };
@@ -179,18 +199,19 @@ async function drawCharts(root) {
   }
   note.textContent = data.t.length ? "" : "No measurements in this time range.";
   const limit = Number(root.dataset.limit) || data.limit_mv;
-  const g = withGaps(data);
+  const tempLimit = Number(root.dataset.tempLimit) || data.temp_limit_c;
+  const g = withGaps({ ...data, temp: heldTemperature(data) });
   const base = { from: data.from, to: data.to, marker: Number(root.dataset.marker) || 0, sync: `site-${root.dataset.site}` };
   const line = (label, color, unit) => ({
     label, stroke: css(color), width: 2, points: { show: false },
     value: (_, v) => (v == null ? "–" : `${v} ${unit}`),
   });
   const at = (name) => root.querySelector(`[data-chart="${name}"]`);
-  const limits = { limit_mv: data.limit_mv, strong_mv: data.strong_mv, rest_a: data.rest_a };
+  const limits = { limit_mv: data.limit_mv, strong_mv: data.strong_mv, rest_a: data.rest_a, temp_limit_c: tempLimit };
   const describe = (kind) => (index, time) => {
     // The cursor snaps to the nearest point. Far from any point, there was no measurement.
     if (Math.abs(time - g.t[index]) > holeAfter(data.bucket_s)) return { time, told: null, bucket: data.bucket_s };
-    const point = { delta_max: g.delta_max[index], delta_avg: g.delta_avg[index], current: g.current[index], soc: g.soc[index] };
+    const point = { delta_max: g.delta_max[index], delta_avg: g.delta_avg[index], current: g.current[index], soc: g.soc[index], temp: g.temp[index] };
     return { time: g.t[index], told: story(kind, point, limits), bucket: data.bucket_s };
   };
   plot(at("delta"), [g.t, g.delta_max, g.delta_avg, g.t.map(() => limit)], [
@@ -201,6 +222,9 @@ async function drawCharts(root) {
     { ...base, describe: describe("current"), height: 160, range: (_, min, max) => [Math.min(min ?? 0, -5) * 1.15, Math.max(max ?? 0, 5) * 1.15] });
   plot(at("soc"), [g.t, g.soc], [line("Charge", "--series-1", "%")],
     { ...base, describe: describe("soc"), height: 160, range: () => [0, 100] });
+  plot(at("temp"), [g.t, g.temp, g.t.map(() => tempLimit)], [
+    line("Hottest sensor", "--series-1", "°C"), { ...line("Limit", "--muted", "°C"), dash: [6, 5], width: 1.5 },
+  ], { ...base, describe: describe("temp"), height: 180, range: (_, min, max) => [Math.min(min ?? 20, 15), Math.max(max ?? 0, tempLimit) * 1.1] });
 }
 
 document.addEventListener("DOMContentLoaded", () => {

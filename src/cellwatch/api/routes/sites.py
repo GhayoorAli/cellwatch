@@ -55,6 +55,7 @@ def site_page(request: Request, ctx: Ctx, site_id: int) -> Response:
         site=site,
         thresholds=thresholds,
         summary=summarise_cells(ctx, site, thresholds),
+        temperature=queries.latest_temperature(ctx.db, site_id),
         alerts=queries.list_alerts(ctx.db, site_id=site_id, limit=50),
     )
     return templates.TemplateResponse(request, "site.html", values)
@@ -80,6 +81,7 @@ def cells(
         # For the sentences of the hover card: what counts as far apart, and as resting.
         "strong_mv": params.a2.limit_mv,
         "rest_a": params.a1.max_current_a,
+        "temp_limit_c": params.a4.limit_c,
         **asdict(queries.chart(ctx.db, site_id, start, end)),
     }
 
