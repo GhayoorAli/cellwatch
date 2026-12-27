@@ -14,6 +14,7 @@ from cellwatch.alerts.engine import Cleared, Engine, EngineState, OpenAlert, Ope
 from cellwatch.alerts.rules import RULES, SiteParams, site_params
 from cellwatch.ingest.assemble import CellSample, assemble
 from cellwatch.ingest.decode import Alarms, Decoded, Temperatures, decode_frame, is_known
+from cellwatch.ingest.temperatures import decode_temperatures, store_temperatures
 from cellwatch.protocol.messages import Batch
 from cellwatch.testhooks import crash_point
 
@@ -76,6 +77,10 @@ def process_batch(
         _update_device(conn, device, batch, result, now)
         _resolve_silent(conn, device, now)
         if result.inserted:
+            frames = (
+                (ts_us, can_id, bytes.fromhex(data)) for _, ts_us, can_id, data in batch.frames
+            )
+            store_temperatures(conn, device.id, decode_temperatures(frames), now)
             times = sorted(frame[1] for frame in batch.frames)
             for first_us, last_us in _clusters(times):
                 _derive(conn, device, first_us, last_us, now, result)

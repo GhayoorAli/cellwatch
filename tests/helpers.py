@@ -53,6 +53,13 @@ def stored_samples(conn: Conn, device_id: int) -> list[tuple[Any, ...]]:
     ).fetchall()  # fmt: skip
 
 
+def stored_temperatures(conn: Conn, device_id: int) -> list[tuple[Any, ...]]:
+    return conn.execute(
+        "SELECT ts, celsius, max_c, hottest, clock_suspect FROM temp_samples "
+        "WHERE device_id = %s ORDER BY ts", (device_id,),
+    ).fetchall()  # fmt: skip
+
+
 def alerts(conn: Conn, site_id: int) -> list[tuple[str, int | None, str]]:
     return conn.execute(
         "SELECT rule, cell, state FROM alerts WHERE site_id = %s ORDER BY id", (site_id,)

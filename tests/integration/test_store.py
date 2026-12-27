@@ -2,12 +2,15 @@
 
 import random
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from cellwatch.dbc import TEMPERATURES_ID
 from cellwatch.ingest import store
+from cellwatch.ingest.temperatures import backfill
 from cellwatch.protocol.messages import Batch
 from cellwatch.sim.bms import HOUR
 from conftest import Database, Factory
@@ -19,6 +22,7 @@ from helpers import (
     store_all,
     stored_frames,
     stored_samples,
+    stored_temperatures,
     to_batches,
 )
 
@@ -55,6 +59,50 @@ def test_any_mix_of_lost_repeated_and_reordered_batches_gives_the_same_tables(
     store_all(ingest_conn, device, [BATCHES[i] for i in [*noise, *final]])
     assert stored_frames(ingest_conn, device.id) == FRAMES
     assert stored_samples(ingest_conn, device.id) == reference
+    # The simulated BMS sends its temperatures every 5 s: 8 frames in 40 s, each stored once.
+    temperatures = stored_temperatures(ingest_conn, device.id)
+    sent = [store.to_datetime(ts) for _, ts, can_id, _ in FRAMES if can_id == TEMPERATURES_ID]
+    assert len(sent) == 8
+    assert [row[0] for row in temperatures] == sent
+
+
+def test_temperatures_keep_every_sensor_and_name_the_hottest(
+    factory: Factory, ingest_conn: Conn
+) -> None:
+    device = factory.company().device
+    # The simulated fault heats sensor 2 within ten minutes. Start after that.
+    store_all(ingest_conn, device, to_batches(simulated("overtemp", 10, start_second=900)))
+    rows = stored_temperatures(ingest_conn, device.id)
+    assert len(rows) == 2
+    for _, celsius, max_c, hottest, clock_suspect in rows:
+        assert len(celsius) == 4
+        assert (hottest, clock_suspect) == (2, False)
+        assert max_c == pytest.approx(max(celsius)) == pytest.approx(56.0, abs=0.01)
+
+
+def test_temperatures_from_a_fast_clock_are_flagged(factory: Factory, ingest_conn: Conn) -> None:
+    device = factory.company().device
+    ahead = datetime.now(UTC) + timedelta(hours=2)
+    store_all(ingest_conn, device, to_batches(simulated("healthy", 10, ahead)))
+    assert {row[-1] for row in stored_temperatures(ingest_conn, device.id)} == {True}
+
+
+def test_backfill_gives_the_same_rows_as_live_ingest(factory: Factory, ingest_conn: Conn) -> None:
+    """An installation that stored frames before the table existed gets the same temperatures."""
+    device = factory.company().device
+    store_all(ingest_conn, device, to_batches(FRAMES))
+    live = stored_temperatures(ingest_conn, device.id)
+    assert len(live) == 8
+    # The same temperature frames again under another stream: the backfill must not store a
+    # temperature twice, because its key is the time of the frame.
+    factory.conn.execute(
+        "INSERT INTO raw_frames SELECT device_id, %s, seq, ts, can_id, data FROM raw_frames "
+        "WHERE device_id = %s AND can_id = %s",
+        (uuid4(), device.id, TEMPERATURES_ID),
+    )
+    factory.conn.execute("DELETE FROM temp_samples")
+    assert backfill(factory.conn) >= 8
+    assert stored_temperatures(factory.conn, device.id) == live
 
 
 def test_repeated_batch_only_changes_counters(factory: Factory, ingest_conn: Conn) -> None:

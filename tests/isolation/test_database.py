@@ -13,9 +13,11 @@ from cellwatch.ingest import store
 from conftest import Company, Database, Factory
 from helpers import Conn, simulated, store_all, to_batches
 
-TELEMETRY_VIEWS = ("cell_samples_v", "pack_minutes_v")
+TELEMETRY_VIEWS = ("cell_samples_v", "pack_minutes_v", "temp_samples_v")
 TENANT_TABLES = ("tenants", "users", "sites", "devices", "thresholds", "alerts", "alert_events")
-NO_ACCESS = ("raw_frames", "cell_samples", "pack_minutes", "rejected_batches", "alert_state")
+NO_ACCESS = (
+    "raw_frames", "cell_samples", "pack_minutes", "temp_samples", "rejected_batches", "alert_state",
+)  # fmt: skip
 OLD = datetime.now(UTC).replace(microsecond=0) - timedelta(days=20)
 
 
@@ -35,8 +37,9 @@ def world(database: Database, auth_dir: object) -> World:
             store_all(ingest, company.device, to_batches(simulated("healthy", 200, OLD)))
             store.open_alert(ingest, company.device, "A1", 7, OLD, 60, {})
             conn.execute("INSERT INTO thresholds VALUES(%s, 'A5', '{}')", (company.site_id,))
-        for (chunk,) in conn.execute("SELECT show_chunks('cell_samples')::text").fetchall():
-            conn.execute(f"CALL convert_to_columnstore('{chunk}', if_not_columnstore => true)")
+        for table in ("cell_samples", "temp_samples"):
+            for (chunk,) in conn.execute(f"SELECT show_chunks('{table}')::text").fetchall():
+                conn.execute(f"CALL convert_to_columnstore('{chunk}', if_not_columnstore => true)")
         conn.execute("CALL refresh_continuous_aggregate('pack_minutes', NULL, NULL)")
     return result
 
@@ -61,10 +64,11 @@ def test_samples_really_are_in_the_columnstore(world: World, database: Database)
     with database.connect() as conn:
         rows = conn.execute(
             "SELECT is_compressed FROM timescaledb_information.chunks "
-            "WHERE hypertable_name = 'cell_samples' AND range_start <= %s AND range_end > %s",
+            "WHERE hypertable_name IN ('cell_samples', 'temp_samples') "
+            "AND range_start <= %s AND range_end > %s",
             (OLD, OLD),
         ).fetchall()
-    assert rows == [(True,)]
+    assert rows == [(True,), (True,)]
 
 
 def test_api_role_has_no_special_rights(api: Conn) -> None:
@@ -115,7 +119,9 @@ def test_correct_tenant_sees_exactly_its_own_rows(world: World, api: Conn, name:
             "tenants": 1, "users": 2, "sites": 1, "devices": 1, "thresholds": 1, "alerts": 1,
             "alert_events": 1,
         }  # fmt: skip
-        for view, rows in (("cell_samples_v", 200), ("pack_minutes_v", None)):
+        # 200 s of simulated data: one cell sample per second, one temperature frame every 5 s.
+        expected = (("cell_samples_v", 200), ("pack_minutes_v", None), ("temp_samples_v", 40))
+        for view, rows in expected:
             found = api.execute(f"SELECT device_id, count(*) FROM {view} GROUP BY 1").fetchall()
             assert [device for device, _ in found] == [company.device.id]
             assert rows is None or found[0][1] == rows
