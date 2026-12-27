@@ -77,6 +77,9 @@ def cells(
         "from": int(start.timestamp()),
         "to": int(end.timestamp()),
         "limit_mv": params.a1.limit_mv,
+        # For the sentences of the hover card: what counts as far apart, and as resting.
+        "strong_mv": params.a2.limit_mv,
+        "rest_a": params.a1.max_current_a,
         **asdict(queries.chart(ctx.db, site_id, start, end)),
     }
 

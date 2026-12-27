@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import psycopg
 import pytest
@@ -87,16 +88,17 @@ def test_chart_data(factory: Factory, ingest_conn: Conn, login: Login) -> None:
     store_all(ingest_conn, company.device, to_batches(simulated("healthy", 300)))
     client = login(company.technician, company.password)
 
-    def get(start: datetime, end: datetime) -> dict[str, list[float]]:
+    def get(start: datetime, end: datetime) -> dict[str, Any]:
         params = {"from": start.isoformat(), "to": end.isoformat()}
         response = client.get(f"/api/sites/{company.site_id}/cells", params=params)
         assert response.status_code == 200, response.text
-        result: dict[str, list[float]] = response.json()
+        result: dict[str, Any] = response.json()
         return result
 
     fine = get(START, START + timedelta(minutes=5))
     assert len(fine["t"]) == 300
     assert fine["soc"][0] == 30
+    assert (fine["limit_mv"], fine["strong_mv"], fine["rest_a"]) == (50, 150, 2.0)
     # A wide range is served by the continuous aggregate. Rows older than its last refresh are
     # not visible there until the next one, so the test does not rely on when the policy runs.
     refresh_minutes(factory.conn)
