@@ -195,3 +195,25 @@ def test_webhook_must_not_reach_internal_addresses(host: str) -> None:
 
 def test_webhook_accepts_a_public_address() -> None:
     assert resolve_public("93.184.215.14", 443) == "93.184.215.14"
+
+
+def test_cell_summary_names_the_cell_and_compares_with_the_last_rest(
+    factory: Factory, ingest_conn: Conn, login: Login
+) -> None:
+    loose, healthy = factory.company(users=True), factory.company(users=True)
+    # The simulated solar charge starts at 10:00. Ten seconds of rest, then ten under load.
+    before_charge = 10 * 3600 - 10
+    frames = simulated("high_resistance", 20, START, start_second=before_charge)
+    store_all(ingest_conn, loose.device, to_batches(frames))
+    page = login(loose.technician, loose.password).get(f"/sites/{loose.site_id}").text
+    assert 'class="cell-summary is-bad"' in page
+    assert "<strong>Cell 5 is " in page
+    assert "mV above the other cells.</strong>" in page
+    assert "At the last rest (01 Dec, 00:00 UTC) it was level with the others" in page
+    assert "extra resistance in this cell or its connection" in page
+
+    store_all(ingest_conn, healthy.device, to_batches(simulated("healthy", 20)))
+    page = login(healthy.technician, healthy.password).get(f"/sites/{healthy.site_id}").text
+    assert 'class="cell-summary is-ok"' in page
+    assert "<strong>No cell stands out.</strong>" in page
+    assert "Likely cause" not in page

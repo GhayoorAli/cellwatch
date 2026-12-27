@@ -9,10 +9,13 @@ from sqlalchemy import case, select, text
 from sqlalchemy.orm import Session
 
 from cellwatch.alerts.rules import SiteParams, site_params
+from cellwatch.api.cells import RestSample
 from cellwatch.db.models import Alert, AlertEvent, Site, Threshold, User
 
 MAX_POINTS = 2000
 DELAYED_AFTER = timedelta(minutes=5)
+# Further back, a resting pack says little about today's cell, and the search would get slow.
+REST_LOOKBACK = timedelta(hours=24)
 
 SITE_SQL = """
 SELECT s.id, s.name, s.city, s.commissioned_on, d.id AS device_id, d.mqtt_username,
@@ -96,6 +99,24 @@ def list_sites(db: Session, now: datetime) -> list[SiteView]:
 def get_site(db: Session, site_id: int, now: datetime) -> SiteView | None:
     row = db.execute(text(SITE_SQL + "WHERE s.id = :id"), {"id": site_id}).one_or_none()
     return _site_view(row, now) if row else None
+
+
+REST_SQL = """
+SELECT v.ts, v.cell_mv FROM cell_samples_v v
+WHERE v.device_id IN (SELECT id FROM devices WHERE site_id = :site)
+  AND v.ts <= :until AND v.ts > :since AND v.complete AND abs(v.current_a) < :rest_below
+ORDER BY v.ts DESC LIMIT 1
+"""
+
+
+def last_rest(db: Session, site: SiteView, rest_below_a: float) -> RestSample | None:
+    """The newest complete sample without current, at most REST_LOOKBACK before the live one."""
+    if site.ts is None:
+        return None
+    values = {"site": site.id, "until": site.ts, "since": site.ts - REST_LOOKBACK,
+              "rest_below": rest_below_a}  # fmt: skip
+    row = db.execute(text(REST_SQL), values).one_or_none()
+    return RestSample(row.ts, row.cell_mv) if row else None
 
 
 def site_thresholds(db: Session, site_id: int) -> SiteParams:

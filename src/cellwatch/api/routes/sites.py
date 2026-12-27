@@ -8,7 +8,8 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import AwareDatetime, ValidationError
 from sqlalchemy.dialects.postgresql import insert
 
-from cellwatch.alerts.rules import RULES
+from cellwatch.alerts.rules import RULES, SiteParams
+from cellwatch.api import cells as cell_summary
 from cellwatch.api import queries
 from cellwatch.api.deps import Csrf, Ctx, ManagerCtx
 from cellwatch.api.views import templates
@@ -36,11 +37,24 @@ def site_list(request: Request, ctx: Ctx) -> Response:
     return templates.TemplateResponse(request, "sites.html", ctx.template(sites=sites))
 
 
+def summarise_cells(
+    ctx: Ctx, site: queries.SiteView, params: SiteParams
+) -> cell_summary.CellSummary | None:
+    """The last rest is only read when it can change the sentence: one cell is out, under load."""
+    rest = None
+    if cell_summary.find_outlier(site.cell_mv) and cell_summary.under_load(site.current_a, params):
+        rest = queries.last_rest(ctx.db, site, params.a1.max_current_a)
+    return cell_summary.summarise(site.cell_mv, site.current_a, params, rest)
+
+
 @router.get("/sites/{site_id}")
 def site_page(request: Request, ctx: Ctx, site_id: int) -> Response:
+    site = load_site(ctx, site_id)
+    thresholds = queries.site_thresholds(ctx.db, site_id)
     values = ctx.template(
-        site=load_site(ctx, site_id),
-        thresholds=queries.site_thresholds(ctx.db, site_id),
+        site=site,
+        thresholds=thresholds,
+        summary=summarise_cells(ctx, site, thresholds),
         alerts=queries.list_alerts(ctx.db, site_id=site_id, limit=50),
     )
     return templates.TemplateResponse(request, "site.html", values)

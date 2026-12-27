@@ -67,3 +67,14 @@ run exactly as specified, and the other 18 live sites share one process, where e
 the real agent code and uploads over MQTT, but reads an in-process CAN bus from a simulated BMS
 that sends every 10 s. The households also differ in charge current, start level and time of day,
 through a `Profile` whose defaults are the old fixed day, so no test or evidence number moved.
+
+## After release: saying which cell is the problem
+The bars show a highest and a lowest cell, but in a healthy pack those labels jump around with
+1 mV of noise, and "highest" sounds like "best". The summary instead measures every cell against
+the median of the pack: 15 cells agree, so the one far from the median is the odd one out. A single
+sample cannot say why. A loose connection and a weak cell both look low while discharging. The
+difference shows at rest: without current, resistance causes no voltage drop, so a cell that is
+level at rest and off under load has a resistance problem, and a cell that is off at rest too
+holds a different charge. The page therefore reads one more sample, the newest one without current,
+and only when a cell is out under load. The cause is worded as a hint, because it is one comparison
+and not a measurement of resistance.

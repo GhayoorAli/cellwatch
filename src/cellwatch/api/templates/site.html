@@ -19,6 +19,7 @@
   {% set bars = cell_bars(site) %}
   <section>
     <h2>Cells{% if site.ts and not site.complete %} <small>incomplete sample</small>{% endif %}</h2>
+    {% if summary %}<p class="cell-summary is-{{ summary.level }}"><strong>{{ summary.headline }}.</strong> <span>{% if summary.level != "ok" %}<em>Likely cause:</em> {% endif %}{{ summary.reason }}</span></p>{% endif %}
     {% if bars %}
     <svg class="cells" viewBox="0 0 640 172" role="img" aria-label="Voltage of 16 cells. Highest cell {{ site.max_cell }}, lowest cell {{ site.min_cell }}, difference {{ site.delta_mv }} mV.">
       {% for bar in bars %}

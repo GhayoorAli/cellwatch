@@ -53,6 +53,9 @@ HOME SITE (Linux)                                SERVER (Docker Compose)
 - **Alerts use frame time.** Data that arrives hours late gives the same alerts as live data.
 - **Tenant isolation is in PostgreSQL.** The API role has no rights on telemetry tables and reads
   them through views that are filtered by row-level security.
+- **The site page names the cell.** Above the cell bars it says which cell is away from the others
+  and gives a likely cause, by comparing that cell with the last sample at rest. This is a hint, not
+  an alert ([decision 21](docs/decisions.md)).
 
 The reasons are in [docs/decisions.md](docs/decisions.md), and a plain-language explanation is in
 [docs/learning-notes.md](docs/learning-notes.md).
