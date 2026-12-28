@@ -1,4 +1,4 @@
-"""The SIMULATED demo fleet: 25 sites that are plausible and different from each other."""
+"""The SIMULATED fleet: 25 sites that are plausible and different from each other."""
 
 from collections import Counter
 from dataclasses import asdict
@@ -7,7 +7,7 @@ import pytest
 
 from cellwatch.dbc import CELL_NOT_AVAILABLE
 from cellwatch.sim.bms import DAY, HOUR, REFERENCE, PackModel, Profile, _soc_at, household_current
-from cellwatch.sim.demo import COMPANIES, SITES, DemoSite, _entry, build_model
+from cellwatch.sim.fleet import COMPANIES, SITES, FleetSite, _entry, build_model
 from cellwatch.sim.scenarios import SCENARIOS
 
 WITH_DEVICE = [site for site in SITES if site.device]
@@ -28,7 +28,7 @@ def test_five_sites_send_every_second_like_the_protocol_says() -> None:
 
 
 @pytest.mark.parametrize("site", WITH_DEVICE, ids=lambda site: site.key)
-def test_every_household_stays_in_a_plausible_range(site: DemoSite) -> None:
+def test_every_household_stays_in_a_plausible_range(site: FleetSite) -> None:
     socs = [_soc_at(second, site.profile) for second in range(0, DAY, 60)]
     assert min(socs) >= 15
     assert max(socs) <= 97
@@ -39,7 +39,7 @@ def test_every_household_stays_in_a_plausible_range(site: DemoSite) -> None:
 
 
 @pytest.mark.parametrize("site", WITH_DEVICE, ids=lambda site: site.key)
-def test_every_site_builds_a_model_from_its_stored_entry(site: DemoSite) -> None:
+def test_every_site_builds_a_model_from_its_stored_entry(site: FleetSite) -> None:
     entry = _entry(site, "dev-x", now_s=30 * HOUR)
     model = build_model(entry, drift_start_s=0)
     assert model.profile == site.profile
@@ -55,7 +55,7 @@ def test_changes_do_not_touch_the_named_scenarios() -> None:
     assert SCENARIOS["drift"].drift_cell == 7
 
 
-def test_silent_site_stops_three_hours_before_the_demo_starts() -> None:
+def test_silent_site_stops_three_hours_before_the_fleet_starts() -> None:
     site = next(s for s in SITES if s.silent_hours_ago)
     now_s = 40 * HOUR
     model = build_model(_entry(site, "dev-x", now_s), 0)

@@ -1,4 +1,4 @@
-"""Simulated fault scenarios. All numbers are invented for the demonstration."""
+"""Simulated fault scenarios. All numbers are invented for the simulation."""
 
 from dataclasses import dataclass
 

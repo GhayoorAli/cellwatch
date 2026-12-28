@@ -56,7 +56,8 @@ def open_circuit_mv(soc: float) -> float:
 @dataclass(frozen=True)
 class Profile:
     """How one simulated household uses its battery. The defaults are the reference day that the
-    tests and the evidence use; the demo varies them so that its sites do not look identical."""
+    tests and the evidence use; the simulated fleet varies them so that its sites do not look
+    identical."""
 
     charge_a: float = CHARGE_A
     discharge_a: float = DISCHARGE_A

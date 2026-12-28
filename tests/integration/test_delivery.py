@@ -11,7 +11,7 @@ from paho.mqtt.enums import CallbackAPIVersion, MQTTProtocolVersion
 
 from cellwatch.agent.outbox import Outbox
 from cellwatch.sim.bms import Profile
-from cellwatch.sim.demo import DemoSite, _entry
+from cellwatch.sim.fleet import FleetSite, _entry
 from conftest import Broker, Company, Factory, Service, wait_until
 from helpers import Conn, simulated, stored_frames, stored_samples
 
@@ -84,36 +84,36 @@ def test_malformed_batch_is_stored_acknowledged_and_does_not_block(
     assert zlib.decompress(row[1]) == b'{"v": 9}'
 
 
-def test_demo_fleet_runs_real_agents_in_one_process(
+def test_fleet_runs_real_agents_in_one_process(
     factory: Factory, ingest_conn: Conn, ingest_service: Service, broker: Broker, tmp_path: Path
 ) -> None:
-    """The SIMULATED slow demo sites: one process, in-process buses, a BMS that sends every 10 s."""
+    """The SIMULATED slow sites: one process, in-process buses, a BMS that sends every 10 s."""
     companies = [factory.company(), factory.company()]
-    demo = tmp_path / "demo"
-    demo.mkdir()
+    sites_dir = tmp_path / "sites"
+    sites_dir.mkdir()
     entries = []
     for number, company in enumerate(companies):
-        (demo / f"site{number}.password").write_text(company.device_password)
-        site = DemoSite(f"site{number}", "x", "x", "x", "healthy", number, Profile(period_s=10))
+        (sites_dir / f"site{number}.password").write_text(company.device_password)
+        site = FleetSite(f"site{number}", "x", "x", "x", "healthy", number, Profile(period_s=10))
         entries.append(_entry(site, company.device_name, 0))
     # A site that sends every second has its own container, so the fleet must leave it alone.
-    entries.append(_entry(DemoSite("site9", "x", "x", "x", "healthy", 9), "dev-unknown", 0))
+    entries.append(_entry(FleetSite("site9", "x", "x", "x", "healthy", 9), "dev-unknown", 0))
     # A site whose device is switched off has history only.
-    off = DemoSite("site8", "x", "x", "x", "healthy", 8, Profile(period_s=10), offline_hours_ago=1)
+    off = FleetSite("site8", "x", "x", "x", "healthy", 8, Profile(period_s=10), offline_hours_ago=1)
     entries.append(_entry(off, "dev-offline", 0))
-    (demo / "sites.json").write_text(json.dumps(entries))
+    (sites_dir / "sites.json").write_text(json.dumps(entries))
     ingest_service.start()
     wait_until(lambda: "mqtt_connected" in ingest_service.log(), 15, "ingest did not connect")
     for company in companies:
         wait_for_login(broker, company)
     env = {
-        "CW_DEMO_DIR": str(demo),
+        "CW_SITES_DIR": str(sites_dir),
         "CW_FLEET_DIR": str(tmp_path / "fleet"),
         "CELLWATCH_AGENT_MQTT_HOST": broker.host,
         "CELLWATCH_AGENT_MQTT_PORT": str(broker.port),
         "CELLWATCH_AGENT_MQTT_CA_FILE": str(broker.ca_file),
     }
-    fleet = Service(["cellwatch.sim.demo", "fleet"], env, tmp_path / "fleet.log").start()
+    fleet = Service(["cellwatch.sim.fleet", "fleet"], env, tmp_path / "fleet.log").start()
     try:
         for company in companies:
             device = company.device.id

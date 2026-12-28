@@ -59,7 +59,7 @@ trigger that copies every row the agent commits. It then compares number, time, 
 the server. Frames that never reached SQLite, for example while the agent was killed, are counted
 separately. Those are real losses, but not network losses.
 
-## After release: a demo fleet of 25 sites
+## After release: a simulated fleet of 25 sites
 Five sites were cheap; 25 were not. Measured, each site container needs about 80 MiB, because the
 simulator and the agent are two Python processes, and 25 sites at one message set per second add
 about 3.5 GB of raw frames a day. The answer keeps the honest part and shrinks the rest: five sites

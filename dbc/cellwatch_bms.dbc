@@ -57,7 +57,7 @@ BO_ 1008 BMS_Info: 7 BMS
  SG_ Firmware : 32|16@1+ (1,0) [0|65535] "" CellWatch
  SG_ CellCount : 48|8@1+ (1,0) [0|255] "" CellWatch
 
-CM_ "CellWatch demonstration BMS protocol. Defined by this project, not by a BMS manufacturer. 500 kbit/s, 11-bit identifiers.";
+CM_ "CellWatch simulated BMS protocol. Defined by this project, not by a BMS manufacturer. 500 kbit/s, 11-bit identifiers.";
 CM_ SG_ 768 PackCurrent "Positive means charging.";
 CM_ SG_ 784 Cell01 "0xFFFF in any cell voltage means not available.";
 CM_ SG_ 816 BalancingCells "Bit 0 is cell 1.";

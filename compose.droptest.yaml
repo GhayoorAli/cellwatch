@@ -1,4 +1,4 @@
-# Used by tools/drop_test.py on its own project name, never together with the demo.
+# Used by tools/drop_test.py on its own project name, never together with the main project.
 services:
   mosquitto:
     ports: !reset []

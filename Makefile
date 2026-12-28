@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup env certs check lint types test test-unit test-database test-delivery vcan up demo demo-logins down clean drop-test evidence
+.PHONY: help setup env certs check lint types test test-unit test-database test-delivery vcan up run logins down clean drop-test evidence
 
 COMPOSE := docker compose
 DROPS ?= 50
@@ -43,25 +43,25 @@ vcan: ## Create vcan0 (Linux, needs root)
 	ip link show vcan0 >/dev/null 2>&1 || sudo ip link add vcan0 type vcan
 	sudo ip link set vcan0 up
 
-up: env certs ## Start the server without demo data
+up: env certs ## Start the server without the simulated sites
 	$(COMPOSE) up -d --build --wait timescaledb mosquitto ingest api
 
-demo: up ## Start everything with 2 SIMULATED companies and 25 sites
-	@$(COMPOSE) run --rm admin seed-demo --output /demo
+run: up ## Start everything with 2 SIMULATED companies and 25 sites
+	@$(COMPOSE) run --rm admin seed-fleet --output /fleet
 	@echo "Writing 26 hours of simulated history for each site (a few minutes)"
 	@$(COMPOSE) run --rm history > /dev/null
-	$(COMPOSE) --profile demo up -d
-	@$(MAKE) --no-print-directory demo-logins
+	$(COMPOSE) --profile sites up -d
+	@$(MAKE) --no-print-directory logins
 
-demo-logins: ## Show the demo logins again
-	@$(COMPOSE) run --rm --entrypoint cat admin /demo/logins.txt
+logins: ## Show the logins again
+	@$(COMPOSE) run --rm --entrypoint cat admin /fleet/logins.txt
 	@echo; echo "Open http://localhost:$$(sed -n 's/^CW_WEB_PORT=//p' .env)"
 
 down: ## Stop all containers, keep the data
-	$(COMPOSE) --profile demo down --remove-orphans
+	$(COMPOSE) --profile sites down --remove-orphans
 
 clean: ## Stop and DELETE the data of this project
-	$(COMPOSE) --profile demo --profile tools down -v --remove-orphans
+	$(COMPOSE) --profile sites --profile tools down -v --remove-orphans
 
 drop-test: env certs ## Cut the network DROPS times (default 50, about 25 min) and compare every frame
 	uv run python tools/drop_test.py --drops $(DROPS)

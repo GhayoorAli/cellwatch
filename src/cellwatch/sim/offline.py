@@ -1,6 +1,6 @@
 """Simulated time: writes timestamped frames straight into the ingest path.
 
-For alert tests and demo history only. The drop test must never use this, because it skips
+For alert tests and fleet history only. The drop test must never use this, because it skips
 the CAN bus, the agent and MQTT.
 """
 

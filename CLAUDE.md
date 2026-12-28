@@ -5,7 +5,7 @@ Specification: `docs/spec/specs.pdf`. Deviations and open points: `docs/decision
 ## Commands
 
 - `make check`: lint, types, all tests. Needs Docker for TimescaleDB and Mosquitto.
-- `make demo`, `make drop-test DROPS=5`, `make evidence`, `make help`
+- `make run`, `make drop-test DROPS=5`, `make evidence`, `make help`
 - `make vcan` creates `vcan0` on Linux. Docker Desktop's kernel has no CAN support.
 
 ## Working rules

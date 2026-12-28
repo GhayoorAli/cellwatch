@@ -1,5 +1,5 @@
 .env
-.demo/
+.fleet/
 .venv/
 __pycache__/
 *.pyc

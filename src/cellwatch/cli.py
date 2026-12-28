@@ -71,10 +71,10 @@ def _devices(_: argparse.Namespace) -> None:
               f"last data {seen or '-'}{warning}")  # fmt: skip
 
 
-def _seed_demo(args: argparse.Namespace) -> None:
-    from cellwatch.sim.demo import seed_demo
+def _seed_fleet(args: argparse.Namespace) -> None:
+    from cellwatch.sim.fleet import seed_fleet
 
-    seed_demo(_env("CW_ADMIN_DATABASE_URL"), _password_file(), args.output)
+    seed_fleet(_env("CW_ADMIN_DATABASE_URL"), _password_file(), args.output)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -97,9 +97,9 @@ def build_parser() -> argparse.ArgumentParser:
     device.add_argument("--site", type=int, required=True, metavar="ID")
     device.set_defaults(run=_register_device)
     commands.add_parser("devices", help="list devices and warnings").set_defaults(run=_devices)
-    demo = commands.add_parser("seed-demo", help="create SIMULATED demo companies and sites")
-    demo.add_argument("--output", type=Path, required=True, help="directory for generated logins")
-    demo.set_defaults(run=_seed_demo)
+    seed = commands.add_parser("seed-fleet", help="create SIMULATED companies and sites")
+    seed.add_argument("--output", type=Path, required=True, help="directory for generated logins")
+    seed.set_defaults(run=_seed_fleet)
     return parser
 
 

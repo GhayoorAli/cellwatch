@@ -1,6 +1,6 @@
 """Alert rules and their default limits.
 
-These are project defaults for a demonstration, NOT battery manufacturer limits.
+These are project defaults, NOT battery manufacturer limits.
 """
 
 from collections.abc import Mapping

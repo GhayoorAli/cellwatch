@@ -56,7 +56,7 @@
 {% if is_manager %}
 <section>
   <h2>Alert limits</h2>
-  <p class="hint">Project defaults for a demonstration, not battery manufacturer limits.</p>
+  <p class="hint">Project defaults, not battery manufacturer limits.</p>
   <form hx-put="/sites/{{ site.id }}/thresholds" hx-target="#saved" class="limits">
     {% for code in ("A1", "A2", "A3", "A4", "A5", "A6") %}
     <fieldset><legend>{{ RULES[code].title }}</legend>

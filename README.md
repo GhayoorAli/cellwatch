@@ -2,8 +2,8 @@
 
 Monitoring service for home battery installers that flags cell imbalance from BMS data on CAN.
 
-> **This is a monitoring demonstration, not a safety system. Do not rely on it for battery safety.**
-> The BMS protocol, the battery model, the demo companies and all data are simulated. The alert
+> **This is a monitoring tool, not a safety system. Do not rely on it for battery safety.**
+> The BMS protocol, the battery model, the companies, the sites and all data are simulated. The alert
 > limits are project defaults, not limits of a battery manufacturer.
 
 A small Linux agent at the home records raw CAN frames in SQLite and uploads them over MQTT. The
@@ -15,17 +15,17 @@ installer. It keeps working when the home internet connection does not.
 Needs Docker with Compose, [uv](https://docs.astral.sh/uv/), `make` and `openssl`.
 
 ```sh
-make demo
+make run
 ```
 
 This builds the image, creates two installer companies with 25 sites, writes 26 hours of simulated
 history and starts the simulated homes. It takes about three minutes and prints the logins. Open
 <http://localhost:8480>. `make down` stops it and `make clean` also deletes its data.
 
-The demo fleet shows the states an installer meets: healthy packs, three drifting cells, two
+The simulated fleet shows the states an installer meets: healthy packs, three drifting cells, two
 loose connections, a hot pack, a missing sensor, a BMS that fell silent, a device that went offline and a site that
 still waits for its device. Five sites send every second and each runs in its own container. The other 18 live sites send
-every 10 s and share one process with an in-process CAN bus, so the demo needs about 1 GB of memory
+every 10 s and share one process with an in-process CAN bus, so the fleet needs about 1 GB of memory
 and its database grows by about 1 GB a day while it runs ([decision 20](docs/decisions.md)).
 
 | Command | What it does |
@@ -80,7 +80,7 @@ process was killed, so no buffer could hold them.
 - A power cut can lose the last 200 ms, because frames are committed in groups.
 - Nothing is recorded while the agent is not running. systemd restarts it after two seconds.
 - When the 500 MB buffer is full, the oldest frames are deleted. They are counted and the site page
-  shows the gap. At the demo's rate the buffer lasts for weeks.
+  shows the gap. At the fleet's rate the buffer lasts for weeks.
 - A batch that the server cannot parse is kept in `rejected_batches` and does not become samples.
 
 ## Other limits
@@ -88,7 +88,7 @@ process was killed, so no buffer could hold them.
 - **The BMS is simulated.** Real BMS protocols differ, and many do not publish cell voltages. A next
   step would be an adapter for one real protocol.
 - **SocketCAN needs Linux with the `vcan` module.** Docker Desktop has no CAN support, so there the
-  demo and the drop test use python-can's UDP multicast bus. `drop-test.json` names the bus it used.
+  simulated sites and the drop test use python-can's UDP multicast bus. `drop-test.json` names the bus it used.
 - **CI** loads `vcan` on the runner. If that fails, the SocketCAN tests are shown as skipped and
   must be run locally: `make vcan`, then `uv run pytest -m socketcan`.
 - Certificates from `deploy/gen-dev-certs.sh` are for development only.
@@ -118,7 +118,7 @@ sudo systemctl enable --now cellwatch-agent
 sudo -u cellwatch /opt/cellwatch/.venv/bin/cellwatch-agent status
 ```
 
-## Three-minute demo
+## Three-minute walkthrough
 
 1. Open "Haus Birkenweg". Cell 7 falls, and the chart shows when it crossed the limit.
 2. Cut the connection to the server: `docker compose stop mosquitto`

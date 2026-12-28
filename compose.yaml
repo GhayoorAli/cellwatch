@@ -51,7 +51,7 @@ services:
       CW_INGEST_DB_PASSWORD: ${CW_INGEST_DB_PASSWORD}
       CW_MQTT_PASSWORD: ${CW_MQTT_PASSWORD}
       CW_MQTT_PASSWORD_FILE: /auth/passwd
-    volumes: [mqtt_auth:/auth, demo:/demo]
+    volumes: [mqtt_auth:/auth, fleet:/fleet]
     depends_on: {timescaledb: {condition: service_healthy}, mosquitto: {condition: service_healthy}}
 
   migrate:
@@ -85,20 +85,20 @@ services:
       start_period: 60s
       start_interval: 2s
 
-  # The demo profile: five simulated homes, each with a BMS simulator and the real agent.
+  # The sites profile: five simulated homes, each with a BMS simulator and the real agent.
   site1: &edge
     <<: *app
-    profiles: [demo]
+    profiles: [sites]
     user: root  # creates a private vcan0 inside this container if the kernel supports it
     cap_add: [NET_ADMIN]
-    command: [sh, /app/deploy/edge-demo.sh]
+    command: [sh, /app/deploy/edge-site.sh]
     environment: &edge-env
       SITE: site1
       CW_BUS_NUMBER: "11"
       CELLWATCH_AGENT_MQTT_HOST: mosquitto
       CELLWATCH_AGENT_MQTT_CA_FILE: /certs/ca.crt
       CELLWATCH_AGENT_BUFFER_PATH: /tmp/outbox.db
-    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro", "demo:/demo:ro"]
+    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro", "fleet:/fleet:ro"]
     depends_on: {ingest: {condition: service_started}}
   site2: {<<: *edge, environment: {<<: *edge-env, SITE: site2, CW_BUS_NUMBER: "12"}}
   site3: {<<: *edge, environment: {<<: *edge-env, SITE: site3, CW_BUS_NUMBER: "13"}}
@@ -109,23 +109,23 @@ services:
   # a BMS that sends every 10 s. 18 more containers would need about 1.5 GB of memory.
   fleet:
     <<: *app
-    profiles: [demo]
-    user: root  # reads the device passwords in the demo volume
-    command: [python, -m, cellwatch.sim.demo, fleet]
+    profiles: [sites]
+    user: root  # reads the device passwords in the fleet volume
+    command: [python, -m, cellwatch.sim.fleet, fleet]
     environment:
       CELLWATCH_AGENT_MQTT_HOST: mosquitto
       CELLWATCH_AGENT_MQTT_CA_FILE: /certs/ca.crt
-    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro", "demo:/demo:ro"]
+    volumes: ["./deploy/certs/ca.crt:/certs/ca.crt:ro", "fleet:/fleet:ro"]
     depends_on: {ingest: {condition: service_started}}
 
-  # Writes 26 hours of simulated history for every demo site through the ingest path.
+  # Writes 26 hours of simulated history for every simulated site through the ingest path.
   history:
     <<: *app
     profiles: [tools]
     restart: "no"
     user: root
     environment: *ingest-env
-    volumes: [demo:/demo]
-    entrypoint: [python, -m, cellwatch.sim.demo, history]
+    volumes: [fleet:/fleet]
+    entrypoint: [python, -m, cellwatch.sim.fleet, history]
 
-volumes: {db: , mqtt_auth: , mqtt_data: , demo: }
+volumes: {db: , mqtt_auth: , mqtt_data: , fleet: }
